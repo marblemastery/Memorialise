@@ -1,7 +1,7 @@
 # Memorialise
 
 Automatic game recording for KDE Plasma on Wayland, in C++20 and Qt 6. It runs in the background, finds games from
-Steam, Lutris, Heroic and Prism Launcher, and records only the game window. There is no UI yet.
+Steam, Lutris, Heroic and Prism Launcher, and records only the game window.
 
 ## Build (CachyOS / Arch)
 
@@ -28,6 +28,8 @@ cmake -G Ninja -B build && ninja -C build
 - The video keeps the size the window had at the start, so a new session file begins when the game changes size, such
   as going fullscreen. Only the first file of a game is deleted, when the
   change comes within 30 seconds, because it shows the start window.
+- A shot saved soon after such a change also holds the time before it: that part comes from the session file, and FFmpeg
+  joins both in the background. Until it is done, which takes a few seconds, the shot has only the new part.
 - On NVIDIA the video width is rounded down to a multiple of 64 (862 becomes 832), because other widths come out garbled
   with gpu-screen-recorder 6.2.5 and NVENC.
 - Audio tracks: mix, game, microphone, Discord clients.

@@ -3,6 +3,7 @@
 #include "gamedetector.h"
 #include "gsrrecorder.h"
 #include "settings.h"
+#include "shotjoiner.h"
 
 #include <QElapsedTimer>
 #include <QSize>
@@ -45,10 +46,13 @@ private:
     void checkWindowSize(const Game &game);
     void recorderFinished(bool wasRecording);
     void cleanDisk();
+    bool isRestarting() const;
+    void saveShotFromParts();
     std::optional<Game> runningGame() const;
 
     Settings m_settings;
     GsrRecorder m_recorder;
+    ShotJoiner m_joiner;
     QTimer m_pollTimer;
     QTimer m_cleanTimer;
     QElapsedTimer m_sinceWindow;
@@ -58,6 +62,9 @@ private:
     QStringList m_gameAudio;
     QString m_sessionDir;
     QString m_shortcut;
+    QList<SessionPart> m_parts; // finished files of this run of the game that a shot can still reach
+    QDateTime m_recordingStart;
+    bool m_shotPending = false; // asked for while a new file was starting
     QSize m_windowSize; // last seen
     QSize m_recordedSize;
     int m_windowPolls = 0; // how often windowSize was seen in a row

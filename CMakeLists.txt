@@ -31,7 +31,7 @@ add_library(memorialise-core STATIC
     src/gsrrecorder.cpp
     src/kwinscreencast.cpp
     src/kwinwindows.cpp
-    src/settings.cpp
+    src/settings.cpp src/shotjoiner.cpp
     ${CMAKE_CURRENT_BINARY_DIR}/zkde-screencast.c
     ${CMAKE_CURRENT_BINARY_DIR}/zkde-screencast.h)
 target_include_directories(memorialise-core PUBLIC src PRIVATE ${CMAKE_CURRENT_BINARY_DIR})

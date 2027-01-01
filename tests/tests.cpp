@@ -5,6 +5,7 @@
 #include "gsrrecorder.h"
 #include "kwinwindows.h"
 #include "library.h"
+#include "shotjoiner.h"
 #include "settings.h"
 
 #include <QDateTime>
@@ -221,6 +222,55 @@ private slots:
         QVERIFY(!isSameSize({1216, 952}, {1280, 952}));
         QVERIFY(isPictureLost("gsr error: pipewire stream error: error alloc buffers: Invalid argument"));
         QVERIFY(!isPictureLost("update fps: 60, damage fps: 60"));
+    }
+
+    void shotKeepsTheTimeBeforeAWindowChange()
+    {
+        if (QStandardPaths::findExecutable("ffmpeg").isEmpty())
+            QSKIP("FFmpeg is not installed");
+        QTemporaryDir root;
+        const auto make = [&](const QString &name, const QString &size, int length) {
+            const QString file = root.filePath(name);
+            QProcess::execute("ffmpeg", {"-v", "error", "-f", "lavfi", "-i", QStringLiteral("testsrc=s=%1:r=30:d=%2").arg(size).arg(length),
+                "-f", "lavfi", "-i", QStringLiteral("sine=d=%1").arg(length), "-map", "0:v", "-map", "1:a", "-map", "1:a",
+                "-c:v", "libx264", "-g", "60", "-c:a", "aac", file});
+            return file;
+        };
+        const QDateTime now = QDateTime::currentDateTime();
+        const QList<SessionPart> parts = {
+            {make("old.mkv", "320x180", 2), now.addSecs(-60), now.addSecs(-40)}, // too long ago
+            {make("a.mkv", "320x180", 8), now.addSecs(-20), now.addSecs(-7)}, // its last 3 s
+            {make("b.mkv", "400x300", 2), now.addSecs(-6), now.addSecs(-4)}, // all of it
+        };
+        QList<ShotPiece> pieces = piecesSince(parts, now.addSecs(-10));
+        QCOMPARE(pieces.size(), 2);
+        QCOMPARE(pieces[0].tailMs, 3000);
+        QCOMPARE(pieces[1].tailMs, 0);
+        const QString shot = make("shot.mkv", "640x360", 3);
+        pieces.append({shot, 0});
+
+        ShotJoiner joiner;
+        QSignalSpy finished(&joiner, &ShotJoiner::finished);
+        joiner.join(pieces, shot, 30);
+        QVERIFY(finished.wait(30000));
+        QVERIFY(finished[0][0].toBool());
+        QProcess probe;
+        probe.start("ffprobe", {"-v", "error", "-show_entries", "stream=codec_type,width,height:format=duration", "-of", "csv=p=0", shot});
+        probe.waitForFinished();
+        const QStringList lines = QString::fromUtf8(probe.readAllStandardOutput()).split('\n', Qt::SkipEmptyParts);
+        QCOMPARE(lines.mid(0, 3), QStringList({"video,640,360", "audio", "audio"}));
+        QVERIFY2(qAbs(lines.last().toDouble() - 8) < 0.3, qPrintable(lines.last()));
+
+        // A piece that cannot be read leaves the shot as it was.
+        const qint64 size = QFileInfo(shot).size();
+        QFile broken(root.filePath("broken.mkv"));
+        QVERIFY(broken.open(QIODevice::WriteOnly) && broken.write("x") == 1);
+        broken.close();
+        joiner.join({{broken.fileName(), 0}, {shot, 0}}, shot, 30);
+        QVERIFY(finished.wait(30000));
+        QVERIFY(!finished[1][0].toBool());
+        QCOMPARE(QFileInfo(shot).size(), size);
+        QCOMPARE(QDir(root.path()).entryList(QDir::Files | QDir::Hidden).filter(".part").size(), 0);
     }
 
     void libraryTrimsAndExports()

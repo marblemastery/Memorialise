@@ -39,6 +39,7 @@ Controller::Controller(Settings settings, QObject *parent)
         m_recordingPolls = 0;
         m_pollTimer.setInterval(pollInterval);
         m_sinceRecording.start();
+        m_recordingStart = QDateTime::currentDateTime();
         if (std::exchange(m_announced, true))
             return;
         emit announce(tr("Recording %1").arg(m_game.name) + QStringLiteral(" · ")
@@ -46,12 +47,25 @@ Controller::Controller(Settings settings, QObject *parent)
     });
     connect(&m_recorder, &GsrRecorder::shotSaved, this, [this](const QString &file) {
         qInfo("Shot: %s", qPrintable(file));
+        // A new file begins with an empty replay buffer. The session files still have what came before.
+        const QDateTime from = QDateTime::currentDateTime().addSecs(-m_settings.replaySeconds);
+        if (QList<ShotPiece> pieces = piecesSince(m_parts, from); !pieces.isEmpty()) {
+            pieces.append({file, 0});
+            m_joiner.join(pieces, file, m_settings.fps);
+        }
         emit announce(tr("Shot saved"));
     });
     connect(&m_recorder, &GsrRecorder::shotFailed, this,
             [this](const QString &reason) { emit announce(tr("Shot not saved: %1").arg(reason)); });
     connect(&m_recorder, &GsrRecorder::pictureLost, this, &Controller::restartAfterPictureLoss);
     connect(&m_recorder, &GsrRecorder::finished, this, &Controller::recorderFinished);
+
+    connect(&m_joiner, &ShotJoiner::finished, this, [](bool ok, const QString &file) {
+        if (ok)
+            qInfo("Shot with the time before the window change: %s", qPrintable(file));
+        else
+            qWarning("Could not join the shot %s", qPrintable(file));
+    });
 
     connect(&m_pollTimer, &QTimer::timeout, this, &Controller::poll);
     m_pollTimer.start(pollInterval);
@@ -96,6 +110,7 @@ void Controller::poll()
         m_firstFile = true;
         m_restarts = 0;
         m_pictureLosses = 0;
+        m_parts.clear();
         m_state = State::WaitingForWindow;
         qInfo("Found %s (%s)", qPrintable(m_game.name), qPrintable(m_game.key()));
         [[fallthrough]];
@@ -188,6 +203,13 @@ void Controller::startRecording()
 
 void Controller::recorderFinished(bool wasRecording)
 {
+    const auto keepPart = [this] {
+        if (m_recorder.sessionFile().isEmpty())
+            return;
+        m_parts.append({m_recorder.sessionFile(), m_recordingStart, QDateTime::currentDateTime()});
+        if (std::exchange(m_shotPending, false))
+            saveShotFromParts();
+    };
     const bool resizing = std::exchange(m_resizing, false);
     const bool pictureLost = std::exchange(m_pictureLost, false);
     const bool firstFile = std::exchange(m_firstFile, false);
@@ -203,6 +225,7 @@ void Controller::recorderFinished(bool wasRecording)
         return;
     }
     if (pictureLost) {
+        keepPart();
         m_windowPolls = 0; // the window may still be changing
         m_pollTimer.setInterval(fastPollInterval);
         m_state = State::WaitingForWindow;
@@ -215,6 +238,8 @@ void Controller::recorderFinished(bool wasRecording)
             && file.absolutePath() == QFileInfo(m_sessionDir).absoluteFilePath()) {
             qInfo("Deleted the start window recording %s", qPrintable(file.filePath()));
             QFile::remove(file.filePath());
+        } else {
+            keepPart();
         }
         m_windowPolls = 2; // the size has settled already, so the next poll starts
         m_state = State::WaitingForWindow;
@@ -239,8 +264,34 @@ void Controller::cleanDisk()
         emit notify(tr("Disk limit reached"), tr("Old sessions deleted: %1").arg(deleted.size()));
 }
 
+bool Controller::isRestarting() const
+{
+    return m_resizing || m_pictureLost || (m_state != State::Recording && m_state != State::Idle && !m_parts.isEmpty());
+}
+
+// A shot asked for between two files has no replay buffer, so it comes from the session files alone.
+void Controller::saveShotFromParts()
+{
+    const QDateTime now = QDateTime::currentDateTime();
+    const QList<ShotPiece> pieces = piecesSince(m_parts, now.addSecs(-m_settings.replaySeconds));
+    if (pieces.isEmpty()) {
+        emit announce(tr("Shot not saved: %1").arg(tr("Nothing is being recorded")));
+        return;
+    }
+    m_joiner.join(pieces, m_settings.outputDir + "/shots/" + safeName(m_game.name) + "/Replay_"
+                              + now.toString("yyyy-MM-dd_HH-mm-ss") + ".mkv", m_settings.fps);
+    emit announce(tr("Shot saved"));
+}
+
 void Controller::shot()
 {
+    if (isRestarting()) {
+        if (m_recorder.isActive() && m_state == State::Recording)
+            m_shotPending = true; // the file is being finished
+        else
+            saveShotFromParts();
+        return;
+    }
     m_recorder.saveShot();
 }
 

@@ -51,6 +51,10 @@
         <source>Old sessions deleted: %1</source>
         <translation>Usunięte stare sesje: %1</translation>
     </message>
+    <message>
+        <source>Nothing is being recorded</source>
+        <translation>Nic nie jest nagrywane</translation>
+    </message>
 </context>
 <context>
     <name>GlobalShortcut</name>
