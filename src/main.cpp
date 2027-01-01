@@ -71,7 +71,8 @@ int install()
     const QString icons = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + "/icons/hicolor/256x256/apps";
     const QString icon = QStringLiteral("%1/%2.png").arg(icons, QLatin1String(appId));
     QDir().mkpath(icons);
-    if (!QFile::exists(icon) && QFile::copy(":/icon.png", icon))
+    QFile::remove(icon); // from an older version
+    if (QFile::copy(":/icon.png", icon))
         QFile::setPermissions(icon, QFile::ReadOwner | QFile::WriteOwner | QFile::ReadGroup | QFile::ReadOther);
     const bool ok = writeDesktopFile(QStandardPaths::writableLocation(QStandardPaths::ApplicationsLocation), "memorialise-ui")
         && writeDesktopFile(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + "/autostart", "memorialise");
