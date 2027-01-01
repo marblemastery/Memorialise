@@ -24,16 +24,24 @@ add_custom_command(OUTPUT zkde-screencast.c
 
 add_library(memorialise-core STATIC
     src/audiostreams.cpp
+    src/controller.cpp
+    src/diskcleaner.cpp
     src/gamedetector.cpp
+    src/globalshortcut.cpp
     src/gsrrecorder.cpp
     src/kwinscreencast.cpp
     src/kwinwindows.cpp
+    src/settings.cpp
     ${CMAKE_CURRENT_BINARY_DIR}/zkde-screencast.c
     ${CMAKE_CURRENT_BINARY_DIR}/zkde-screencast.h)
 target_include_directories(memorialise-core PUBLIC src PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
 target_link_libraries(memorialise-core PUBLIC Qt6::Core Qt6::DBus Qt6::Network PkgConfig::WAYLAND)
 
-add_executable(memorialise-proto src/main.cpp)
+add_executable(memorialise src/main.cpp)
+target_link_libraries(memorialise PRIVATE memorialise-core)
+
+# Diagnostics, and window capture through KWin without the portal dialog
+add_executable(memorialise-proto src/proto.cpp)
 target_link_libraries(memorialise-proto PRIVATE memorialise-core)
 
 enable_testing()

@@ -1,32 +1,50 @@
 # Memorialise
 
-Automatic game recording for Linux, in C++20 and Qt 6. This branch holds a prototype without UI. It answers one
-question: can recording start by itself and capture only the game window on KDE Plasma (Wayland)?
+Automatic game recording for KDE Plasma on Wayland, in C++20 and Qt 6. It runs in the background, finds games from
+Steam, Lutris, Heroic and Prism Launcher, and records only the game window. There is no UI yet.
 
 ## Build (CachyOS / Arch)
 
 ```bash
-sudo pacman -S --needed cmake ninja qt6-base wayland plasma-wayland-protocols \
-    gpu-screen-recorder gst-plugin-pipewire gst-plugins-good gst-plugins-bad gst-plugins-ugly ffmpeg
+sudo pacman -S --needed cmake ninja qt6-base wayland plasma-wayland-protocols gpu-screen-recorder
 cmake -G Ninja -B build && ninja -C build
 ./build/memorialise-tests
 ```
 
-## Commands
+## Use
 
 | Command | What it does |
 | --- | --- |
-| `memorialise-proto detect` | Lists running games from Steam, Lutris, Heroic and Prism |
-| `memorialise-proto report` | Shows versions, the game window and the game's audio names |
-| `memorialise-proto install-permission` | Writes a `.desktop` file that lets this program capture windows without a dialog |
-| `memorialise-proto capture-window` | Waits for a game and records its window for 10 s, video only, without a dialog |
-| `memorialise-proto record` | Waits for a game, then records the session, a replay buffer and separate audio tracks through gpu-screen-recorder |
+| `memorialise install` | Adds Memorialise to the applications and to autostart. The shortcut needs this |
+| `memorialise` | Runs in the background |
+| `memorialise shot` | Saves the last seconds of the current game |
+| `memorialise status` | Shows whether a game is being recorded |
+| `memorialise quit` | Finishes the recording and ends the program |
 
-`record` uses the system dialog the first time a game runs and asks the portal to remember the choice for that game.
-Audio tracks: mix, game, microphone, other apps (`--app`, by default Discord and clients such as Vesktop).
+- The first time a game runs, the system asks which window to record. Later runs reuse the choice.
+- The default shortcut for a shot is Alt+F10. Plasma may ask to confirm it, and can change it in System Settings.
+- Recordings go to `Memorialise/sessions` and `Memorialise/shots` in the videos folder.
+- Audio tracks: mix, game, microphone, Discord clients.
 
-`capture-window` may work without `install-permission`: KWin 6.8.4 on CachyOS offered the protocol to every program.
-KWin 5.27 refused without it.
+## Settings
 
-`install-permission` gives the program at its current path access to any window on the screen. To take it back, delete
-`~/.local/share/applications/memorialise-proto.desktop`.
+`~/.config/memorialise/memorialise.conf` is created at the first start. Restart Memorialise after a change.
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `limit_gb` | 100 | Above this, the oldest sessions are **deleted for good**. Shots count but are never deleted. 0 turns it off |
+| `replay_seconds` | 60 | Length of a shot |
+| `fps` | 60 | Frames per second |
+| `microphone` | true | Records the microphone |
+| `shot_shortcut` | ALT+F10 | Suggested shortcut |
+| `voice_apps` | Discord clients | Apps on the voice track |
+| `extra_games` | | Executable names of games that are not found, separated by commas |
+| `ignored_games` | | Games to skip, for example `steam-250900` |
+
+## Diagnostics
+
+`memorialise-proto detect` lists running games and `memorialise-proto report` shows versions, the game window and its
+audio. `memorialise-proto capture-window` records the window through KWin without any dialog, video only. It needs
+GStreamer (`gst-plugin-pipewire`, `gst-plugins-good`, `gst-plugins-bad`) and, where KWin restricts the protocol,
+`memorialise-proto install-permission`. That permission lets the program capture any window; delete
+`~/.local/share/applications/memorialise-proto.desktop` to take it back.

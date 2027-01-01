@@ -40,6 +40,13 @@ Process readProcess(const QString &dir, qint64 pid)
     return process;
 }
 
+QString executableName(const Process &process)
+{
+    QString command = QString::fromUtf8(process.args.value(0));
+    command.replace(QLatin1Char('\\'), QLatin1Char('/')); // Wine shows Windows paths
+    return command.section(QLatin1Char('/'), -1);
+}
+
 // Launcher, runtime and Wine helper processes carry the same environment as the game.
 bool isHelper(const Process &process)
 {
@@ -52,9 +59,7 @@ bool isHelper(const Process &process)
         "sh", "bash", "env", "python", "python3", "lutris", "lutris-wrapper", "heroic", "legendary", "gogdl", "nile",
         "gamemoderun", "mangohud", "gamescope", "gamescope-wl", "prismlauncher", "xdg-open",
     };
-    QString command = QString::fromUtf8(process.args.value(0));
-    command.replace(QLatin1Char('\\'), QLatin1Char('/')); // Wine shows Windows paths
-    const QString name = command.section(QLatin1Char('/'), -1).section(QLatin1Char(':'), 0, 0).toLower();
+    const QString name = executableName(process).section(QLatin1Char(':'), 0, 0).toLower();
     return name.isEmpty() || helpers.contains(name) || name.startsWith(QLatin1String("python3."));
 }
 
@@ -106,7 +111,7 @@ bool identify(const Process &process, const QHash<qint64, Process> &all, Game &g
 
 } // namespace
 
-QList<Game> detectGames(const QString &procRoot)
+QList<Game> detectGames(const QStringList &extraGames, const QString &procRoot)
 {
     QHash<qint64, Process> processes;
     for (const QString &entry : QDir(procRoot).entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
@@ -119,7 +124,10 @@ QList<Game> detectGames(const QString &procRoot)
     QMap<QString, Game> games;
     for (const Process &process : std::as_const(processes)) {
         Game found;
-        if (isHelper(process) || !identify(process, processes, found))
+        const QString executable = executableName(process);
+        if (!executable.isEmpty() && extraGames.contains(executable, Qt::CaseInsensitive))
+            found = {"manual", executable.toLower(), QFileInfo(executable).completeBaseName(), {}};
+        else if (isHelper(process) || !identify(process, processes, found))
             continue;
         Game &game = games[found.key()];
         const QString knownName = game.name;
