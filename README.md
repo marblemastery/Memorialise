@@ -26,7 +26,8 @@ cmake -G Ninja -B build && ninja -C build
   change it in System Settings.
 - Recordings go to `Memorialise/sessions` and `Memorialise/shots` in the videos folder.
 - The video keeps the size the window had at the start, so a new session file begins when the game changes size, such
-  as going fullscreen. A file from the first 30 seconds before such a change is deleted.
+  as going fullscreen. Only the first file of a game is deleted, when the
+  change comes within 30 seconds, because it shows the start window.
 - On NVIDIA the video width is rounded down to a multiple of 64 (862 becomes 832), because other widths come out garbled
   with gpu-screen-recorder 6.2.5 and NVENC.
 - Audio tracks: mix, game, microphone, Discord clients.

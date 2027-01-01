@@ -82,6 +82,7 @@ void Controller::poll()
         m_windowPolls = 0;
         m_windowSize = {};
         m_announced = false;
+        m_firstFile = true;
         m_restarts = 0;
         m_state = State::WaitingForWindow;
         qInfo("Found %s (%s)", qPrintable(m_game.name), qPrintable(m_game.key()));
@@ -166,6 +167,7 @@ void Controller::startRecording()
 void Controller::recorderFinished(bool wasRecording)
 {
     const bool resizing = std::exchange(m_resizing, false);
+    const bool firstFile = std::exchange(m_firstFile, false);
     if (wasRecording && !resizing)
         emit notify(tr("Recording saved"), m_game.name);
     cleanDisk();
@@ -180,7 +182,7 @@ void Controller::recorderFinished(bool wasRecording)
     if (resizing) {
         // Some games keep a small start window for a while. That part is not worth a file of its own.
         const QFileInfo file(m_recorder.sessionFile());
-        if (m_sinceRecording.elapsed() < 30000 && file.isFile()
+        if (firstFile && m_sinceRecording.elapsed() < 30000 && file.isFile()
             && file.absolutePath() == QFileInfo(m_sessionDir).absoluteFilePath()) {
             qInfo("Deleted the start window recording %s", qPrintable(file.filePath()));
             QFile::remove(file.filePath());

@@ -60,5 +60,6 @@ private:
     bool m_polling = false;
     bool m_quitting = false;
     bool m_resizing = false;
+    bool m_firstFile = false; // the current file is the first one of this run of the game
     bool m_announced = false; // once per run of a game
 };
