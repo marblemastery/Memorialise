@@ -6,7 +6,7 @@
 // Read from ~/.config/memorialise/memorialise.conf; missing keys are written with their defaults.
 struct Settings {
     QString outputDir;
-    int limitGb = 100; // 0 turns the limit off
+    int limitGb = 0; // 0 means no limit: nothing is deleted until the user sets one
     int replaySeconds = 60;
     int fps = 60;
     bool microphone = true;

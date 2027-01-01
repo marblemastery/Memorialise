@@ -35,7 +35,7 @@ cmake -G Ninja -B build && ninja -C build
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `limit_gb` | 100 | Above this, the oldest sessions are **deleted for good**. Shots count but are never deleted. 0 turns it off |
+| `limit_gb` | 0 | Your limit in GB. Above it, the oldest sessions are **deleted for good**. Shots count but are never deleted. 0 means no limit |
 | `replay_seconds` | 60 | Length of a shot |
 | `fps` | 60 | Frames per second |
 | `microphone` | true | Records the microphone |

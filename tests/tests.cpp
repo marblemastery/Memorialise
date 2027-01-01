@@ -153,14 +153,14 @@ private slots:
     {
         QTemporaryDir root;
         const QString path = root.filePath("m.conf");
-        QCOMPARE(Settings::load(path).limitGb, 100);
+        QCOMPARE(Settings::load(path).limitGb, 0);
         QVERIFY(Settings::load(path).extraGames.isEmpty()); // also when read back
         QFile file(path);
         QVERIFY(file.open(QIODevice::WriteOnly));
         file.write("[General]\nlimit_gb=abc\nreplay_seconds=1\nmicrophone=false\nextra_games=a.exe, b.exe\n");
         file.close();
         const Settings settings = Settings::load(path);
-        QCOMPARE(settings.limitGb, 100);
+        QCOMPARE(settings.limitGb, 0);
         QCOMPARE(settings.replaySeconds, 5);
         QVERIFY(!settings.microphone);
         QCOMPARE(settings.extraGames, QStringList({"a.exe", "b.exe"}));
