@@ -30,6 +30,8 @@ Settings Settings::load(const QString &path)
     settings.limitGb = number("limit_gb", settings.limitGb, 0, 1'000'000);
     settings.replaySeconds = number("replay_seconds", settings.replaySeconds, 5, 3600);
     settings.fps = number("fps", settings.fps, 10, 500);
+    if (const int height = number("max_height", settings.maxHeight, 0, 4320); height > 0)
+        settings.maxHeight = qMax(240, height) & ~1; // video sizes are even
     settings.microphone = value("microphone", settings.microphone).toBool();
     settings.shotShortcut = value("shot_shortcut", settings.shotShortcut).toString();
     settings.voiceApps = value("voice_apps", settings.voiceApps).toStringList();

@@ -18,6 +18,7 @@ struct GsrOptions {
     QString socket;
     int replaySeconds = 60;
     int fps = 60;
+    int maxHeight = 0;
     bool microphone = true;
     QStringList gameAudio; // names as PipeWire shows them
     QStringList voiceApps;

@@ -32,6 +32,9 @@ QStringList gsrArguments(const GsrOptions &options)
     args += {"-c", "mkv", "-k", "h264", "-f", QString::number(options.fps), "-r",
              QString::number(options.replaySeconds), "-o", options.replayDir, "-ro", options.sessionDir, "-ipc",
              options.socket, "-a", mix.join(separator), "-a", game.join(separator)};
+    // A limit for both sides that keeps the aspect ratio. The width is generous, so that the height decides.
+    if (options.maxHeight > 0)
+        args += {"-s", QStringLiteral("%1x%2").arg(options.maxHeight * 4).arg(options.maxHeight)};
     if (options.microphone)
         args += {"-a", microphone};
     if (!others.isEmpty())

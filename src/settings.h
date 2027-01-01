@@ -9,6 +9,7 @@ struct Settings {
     int limitGb = 0; // 0 means no limit: nothing is deleted until the user sets one
     int replaySeconds = 60;
     int fps = 60;
+    int maxHeight = 0; // such as 720 for 720p; 0 keeps the size of the game window
     bool microphone = true;
     QString shotShortcut = QStringLiteral("ALT+F10");
     QStringList voiceApps = {"discord", "WEBRTC VoiceEngine", "vesktop", "legcord", "webcord", "equibop"};

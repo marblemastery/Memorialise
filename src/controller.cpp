@@ -153,6 +153,7 @@ void Controller::startRecording()
     options.socket = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation) + "/memorialise/gsr.sock";
     options.replaySeconds = m_settings.replaySeconds;
     options.fps = m_settings.fps;
+    options.maxHeight = m_settings.maxHeight;
     options.microphone = m_settings.microphone;
     options.gameAudio = m_gameAudio;
     options.voiceApps = m_settings.voiceApps;

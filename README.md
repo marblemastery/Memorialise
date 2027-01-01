@@ -38,6 +38,7 @@ cmake -G Ninja -B build && ninja -C build
 | `limit_gb` | 0 | Your limit in GB. Above it, the oldest sessions are **deleted for good**. Shots count but are never deleted. 0 means no limit |
 | `replay_seconds` | 60 | Length of a shot |
 | `fps` | 60 | Frames per second |
+| `max_height` | 0 | Output resolution: 720 for 720p, 1080 for 1080p. Keeps the aspect ratio. 0 records the size of the game window |
 | `microphone` | true | Records the microphone |
 | `shot_shortcut` | ALT+F10 | Suggested shortcut |
 | `voice_apps` | Discord clients | Apps on the voice track |

@@ -107,6 +107,10 @@ private slots:
                  QStringList({"app:Game|app:Discord|default_input", "app:Game", "default_input", "app:Discord"}));
         options.gameAudio.clear();
         QCOMPARE(tracks(gsrArguments(options)).value(0), QString("default_output|default_input"));
+        QVERIFY(!gsrArguments(options).contains("-s"));
+        options.maxHeight = 720;
+        const QStringList scaled = gsrArguments(options);
+        QCOMPARE(scaled.value(scaled.indexOf("-s") + 1), QString("2880x720"));
         options.microphone = false;
         QCOMPARE(tracks(gsrArguments(options)), QStringList({"default_output", "default_output", "app:Discord"}));
     }
@@ -157,11 +161,12 @@ private slots:
         QVERIFY(Settings::load(path).extraGames.isEmpty()); // also when read back
         QFile file(path);
         QVERIFY(file.open(QIODevice::WriteOnly));
-        file.write("[General]\nlimit_gb=abc\nreplay_seconds=1\nmicrophone=false\nextra_games=a.exe, b.exe\n");
+        file.write("[General]\nlimit_gb=abc\nreplay_seconds=1\nmax_height=721\nmicrophone=false\nextra_games=a.exe, b.exe\n");
         file.close();
         const Settings settings = Settings::load(path);
         QCOMPARE(settings.limitGb, 0);
         QCOMPARE(settings.replaySeconds, 5);
+        QCOMPARE(settings.maxHeight, 720);
         QVERIFY(!settings.microphone);
         QCOMPARE(settings.extraGames, QStringList({"a.exe", "b.exe"}));
     }
