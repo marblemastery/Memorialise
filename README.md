@@ -26,7 +26,7 @@ cmake -G Ninja -B build && ninja -C build
   change it in System Settings.
 - Recordings go to `Memorialise/sessions` and `Memorialise/shots` in the videos folder.
 - The video keeps the size the window had at the start, so a new session file begins when the game changes size, such
-  as going fullscreen.
+  as going fullscreen. A file from the first 30 seconds before such a change is deleted.
 - Audio tracks: mix, game, microphone, Discord clients.
 
 ## Settings

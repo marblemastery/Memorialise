@@ -40,6 +40,8 @@ public:
     void stop();
     bool isActive() const { return m_process.state() != QProcess::NotRunning; }
     bool isRecording() const { return m_recording; }
+    // The file that the last stop() finished, if the recorder named it.
+    QString sessionFile() const { return m_sessionFile; }
 
 signals:
     void started();
@@ -62,6 +64,7 @@ private:
     QTimer m_killTimer;
     QElapsedTimer m_sinceStart;
     QString m_socketPath;
+    QString m_sessionFile;
     QHash<int, Reply> m_replies;
     int m_nextId = 1;
     bool m_recording = false;

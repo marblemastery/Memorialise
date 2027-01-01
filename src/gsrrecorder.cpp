@@ -94,6 +94,7 @@ void GsrRecorder::start(const GsrOptions &options)
         QDir().mkpath(dir);
     QFile::remove(options.socket);
     m_socketPath = options.socket;
+    m_sessionFile.clear();
     m_recording = false;
     m_stopping = false;
     m_replies.clear();
@@ -126,7 +127,11 @@ void GsrRecorder::stop()
         return;
     }
     m_killTimer.start(30000);
-    request("stop-replay-recording", [this](bool, const QString &) { interrupt(); });
+    request("stop-replay-recording", [this](bool ok, const QString &data) {
+        if (ok)
+            m_sessionFile = data;
+        interrupt();
+    });
 }
 
 void GsrRecorder::interrupt()

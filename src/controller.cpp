@@ -29,6 +29,9 @@ Controller::Controller(Settings settings, QObject *parent)
     connect(&m_recorder, &GsrRecorder::started, this, [this] {
         m_state = State::Recording;
         m_recordingPolls = 0;
+        m_sinceRecording.start();
+        if (std::exchange(m_announced, true))
+            return;
         emit announce(tr("Recording %1").arg(m_game.name) + QStringLiteral(" · ")
                       + (m_shortcut.isEmpty() ? tr("the shot shortcut is not confirmed yet") : tr("%1 saves a shot").arg(m_shortcut)));
     });
@@ -78,6 +81,7 @@ void Controller::poll()
         m_game = *game;
         m_windowPolls = 0;
         m_windowSize = {};
+        m_announced = false;
         m_restarts = 0;
         m_state = State::WaitingForWindow;
         qInfo("Found %s (%s)", qPrintable(m_game.name), qPrintable(m_game.key()));
@@ -172,6 +176,13 @@ void Controller::recorderFinished(bool wasRecording)
         return;
     }
     if (resizing) {
+        // Some games keep a small start window for a while. That part is not worth a file of its own.
+        const QFileInfo file(m_recorder.sessionFile());
+        if (m_sinceRecording.elapsed() < 30000 && file.isFile()
+            && file.absolutePath() == QFileInfo(m_sessionDir).absoluteFilePath()) {
+            qInfo("Deleted the start window recording %s", qPrintable(file.filePath()));
+            QFile::remove(file.filePath());
+        }
         m_windowPolls = 2; // the size has settled already, so the next poll starts
         m_state = State::WaitingForWindow;
         return;

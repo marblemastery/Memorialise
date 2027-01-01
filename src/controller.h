@@ -46,6 +46,7 @@ private:
     QTimer m_pollTimer;
     QTimer m_cleanTimer;
     QElapsedTimer m_sinceWindow;
+    QElapsedTimer m_sinceRecording;
     State m_state = State::Idle;
     Game m_game;
     QStringList m_gameAudio;
@@ -59,4 +60,5 @@ private:
     bool m_polling = false;
     bool m_quitting = false;
     bool m_resizing = false;
+    bool m_announced = false; // once per run of a game
 };
