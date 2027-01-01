@@ -39,7 +39,8 @@ QStringList joinArguments(const QList<ShotPiece> &pieces, const QString &output,
         filter += QStringLiteral("[a%1]").arg(track);
     args += {"-filter_complex", filter, "-map", "[v]"};
     for (int track = 0; track < audioTracks; ++track)
-        args += {"-map", QStringLiteral("[a%1]").arg(track)};
+        args += {"-map", QStringLiteral("[a%1]").arg(track), QStringLiteral("-map_metadata:s:a:%1").arg(track),
+                 QStringLiteral("%1:s:a:%2").arg(pieces.size() - 1).arg(track)}; // keeps the track titles
     if (nvenc)
         args += {"-c:v", "h264_nvenc", "-preset", "p5", "-cq", "25", "-b:v", "0"};
     else

@@ -233,7 +233,7 @@ private slots:
             const QString file = root.filePath(name);
             QProcess::execute("ffmpeg", {"-v", "error", "-f", "lavfi", "-i", QStringLiteral("testsrc=s=%1:r=30:d=%2").arg(size).arg(length),
                 "-f", "lavfi", "-i", QStringLiteral("sine=d=%1").arg(length), "-map", "0:v", "-map", "1:a", "-map", "1:a",
-                "-c:v", "libx264", "-g", "60", "-c:a", "aac", file});
+                "-c:v", "libx264", "-g", "60", "-c:a", "aac", "-metadata:s:a:1", "title=Game", file});
             return file;
         };
         const QDateTime now = QDateTime::currentDateTime();
@@ -255,10 +255,10 @@ private slots:
         QVERIFY(finished.wait(30000));
         QVERIFY(finished[0][0].toBool());
         QProcess probe;
-        probe.start("ffprobe", {"-v", "error", "-show_entries", "stream=codec_type,width,height:format=duration", "-of", "csv=p=0", shot});
+        probe.start("ffprobe", {"-v", "error", "-show_entries", "stream=codec_type,width,height:stream_tags=title:format=duration", "-of", "csv=p=0", shot});
         probe.waitForFinished();
         const QStringList lines = QString::fromUtf8(probe.readAllStandardOutput()).split('\n', Qt::SkipEmptyParts);
-        QCOMPARE(lines.mid(0, 3), QStringList({"video,640,360", "audio", "audio"}));
+        QCOMPARE(lines.mid(0, 3), QStringList({"video,640,360", "audio", "audio,Game"}));
         QVERIFY2(qAbs(lines.last().toDouble() - 8) < 0.3, qPrintable(lines.last()));
 
         // A piece that cannot be read leaves the shot as it was.
