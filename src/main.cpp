@@ -227,6 +227,7 @@ int record(const QString &outputDir, const QString &target, int replaySeconds, c
         const QStringList names = namesForApp(streams, app);
         options.appAudio += names.isEmpty() ? QStringList{app} : names;
     }
+    options.appAudio.removeDuplicates();
     out() << "Game audio: " << options.gameAudio.join(", ") << "\nApp audio: " << options.appAudio.join(", ") << Qt::endl;
 
     GsrRecorder recorder;
@@ -282,7 +283,8 @@ int main(int argc, char **argv)
     const QCommandLineOption seconds("seconds", "capture-window: length", "n", "10");
     const QCommandLineOption replay("replay", "record: replay buffer in seconds", "n", "60");
     const QCommandLineOption target("target", "record: portal, or a monitor name", "name", "portal");
-    const QCommandLineOption apps("app", "record: other app to record, repeatable", "name", "discord");
+    QCommandLineOption apps("app", "record: other app to record, repeatable. Default: Discord clients", "name");
+    apps.setDefaultValues({"discord", "WEBRTC VoiceEngine", "vesktop", "legcord", "webcord", "equibop"});
     parser.addOptions({output, seconds, replay, target, apps});
     parser.process(app);
 
