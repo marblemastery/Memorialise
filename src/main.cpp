@@ -6,12 +6,13 @@
 #include <QCoreApplication>
 #include <QDBusConnection>
 #include <QDBusMessage>
-#include <QDBusPendingCall>
+#include <QDBusPendingCallWatcher>
 #include <QDir>
 #include <QFile>
 #include <QSocketNotifier>
 #include <QStandardPaths>
 #include <QTextStream>
+#include <QTimer>
 
 #include <csignal>
 #include <sys/socket.h>
@@ -30,6 +31,22 @@ void showNotification(const QString &title, const QString &text)
     message << QStringLiteral("Memorialise") << 0u << QStringLiteral("media-record") << title << text.toHtmlEscaped()
             << QStringList() << QVariantMap{{"desktop-entry", QString::fromLatin1(appId)}} << 4000;
     QDBusConnection::sessionBus().asyncCall(message);
+}
+
+// Plasma hides notifications over fullscreen windows, but not its on-screen display.
+void showOverGame(const QString &text)
+{
+    QDBusMessage message = QDBusMessage::createMethodCall("org.kde.plasmashell", "/org/kde/osdService",
+                                                          "org.kde.osdService", "showText");
+    message << QStringLiteral("media-record") << text;
+    auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(message), qApp);
+    QObject::connect(watcher, &QDBusPendingCallWatcher::finished, qApp, [watcher, text] {
+        if (watcher->isError())
+            showNotification(QStringLiteral("Memorialise"), text);
+        else
+            qInfo("%s", qPrintable(text));
+        watcher->deleteLater();
+    });
 }
 
 bool writeDesktopFile(const QString &dir)
@@ -92,11 +109,24 @@ int main(int argc, char **argv)
     const Settings settings = Settings::load();
     Controller controller(settings);
     QObject::connect(&controller, &Controller::notify, showNotification);
+    QObject::connect(&controller, &Controller::announce, showOverGame);
     bus.registerObject("/Recorder", &controller, QDBusConnection::ExportScriptableSlots);
 
     GlobalShortcut shortcut;
     QObject::connect(&shortcut, &GlobalShortcut::activated, &controller, &Controller::shot);
-    QObject::connect(&shortcut, &GlobalShortcut::failed, [](const QString &reason) {
+    QTimer confirmation; // a shortcut that is already confirmed is ready at once
+    confirmation.setSingleShot(true);
+    QObject::connect(&confirmation, &QTimer::timeout, [] {
+        showNotification(QCoreApplication::tr("Confirm the shot shortcut"),
+                         QCoreApplication::tr("Plasma asks for it in a separate window. It does not work until then."));
+    });
+    confirmation.start(4000);
+    QObject::connect(&shortcut, &GlobalShortcut::bound, &controller, [&](const QString &trigger) {
+        confirmation.stop();
+        controller.setShortcut(trigger);
+    });
+    QObject::connect(&shortcut, &GlobalShortcut::failed, &confirmation, [&confirmation](const QString &reason) {
+        confirmation.stop();
         showNotification(QCoreApplication::tr("The shot shortcut does not work"), reason);
     });
     shortcut.bind("save-shot", QCoreApplication::tr("Save a shot"), settings.shotShortcut);

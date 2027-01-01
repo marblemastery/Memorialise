@@ -13,6 +13,8 @@ public:
     void bind(const QString &id, const QString &description, const QString &trigger);
 
 signals:
+    // trigger is the key combination in words, as the user may have changed it
+    void bound(const QString &trigger);
     void activated();
     void failed(const QString &reason);
 

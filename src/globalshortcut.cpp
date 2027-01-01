@@ -100,12 +100,20 @@ void GlobalShortcut::sessionCreated(uint response, const QVariantMap &results)
          SLOT(shortcutsBound(uint,QVariantMap)));
 }
 
-void GlobalShortcut::shortcutsBound(uint response, const QVariantMap &)
+void GlobalShortcut::shortcutsBound(uint response, const QVariantMap &results)
 {
-    if (response != 0)
+    if (response != 0) {
         emit failed(tr("The shortcut was not confirmed"));
-    else
-        qInfo("Shortcut %s is ready", qPrintable(m_id));
+        return;
+    }
+    QString trigger = m_trigger;
+    for (const ShortcutEntry &entry : qdbus_cast<QList<ShortcutEntry>>(results.value("shortcuts"))) {
+        const QString text = entry.options.value("trigger_description").toString();
+        if (entry.id == m_id && !text.isEmpty())
+            trigger = text;
+    }
+    qInfo("Shortcut %s is ready: %s", qPrintable(m_id), qPrintable(trigger));
+    emit bound(trigger);
 }
 
 void GlobalShortcut::portalActivated(const QDBusObjectPath &session, const QString &id, qulonglong, const QVariantMap &)

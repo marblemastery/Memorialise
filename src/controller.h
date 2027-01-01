@@ -5,6 +5,7 @@
 #include "settings.h"
 
 #include <QElapsedTimer>
+#include <QSize>
 #include <QTimer>
 
 #include <optional>
@@ -17,6 +18,9 @@ class Controller : public QObject
 public:
     explicit Controller(Settings settings, QObject *parent = nullptr);
 
+    // The text to show for the shortcut; empty until the desktop has confirmed it.
+    void setShortcut(const QString &trigger) { m_shortcut = trigger; }
+
 public slots:
     Q_SCRIPTABLE void shot();
     Q_SCRIPTABLE QString status() const;
@@ -24,12 +28,15 @@ public slots:
 
 signals:
     void notify(const QString &title, const QString &text);
+    // Short news that should be seen over a fullscreen game.
+    void announce(const QString &text);
 
 private:
     enum class State { Idle, WaitingForWindow, WaitingForAudio, Starting, Recording, Done };
 
     void poll();
     void startRecording();
+    void checkWindowSize(const Game &game);
     void recorderFinished(bool wasRecording);
     void cleanDisk();
     std::optional<Game> runningGame() const;
@@ -43,8 +50,13 @@ private:
     Game m_game;
     QStringList m_gameAudio;
     QString m_sessionDir;
-    int m_windowPolls = 0;
+    QString m_shortcut;
+    QSize m_windowSize; // last seen
+    QSize m_recordedSize;
+    int m_windowPolls = 0; // how often windowSize was seen in a row
+    int m_recordingPolls = 0;
     int m_restarts = 0;
     bool m_polling = false;
     bool m_quitting = false;
+    bool m_resizing = false;
 };

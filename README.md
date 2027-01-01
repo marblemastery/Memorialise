@@ -22,8 +22,11 @@ cmake -G Ninja -B build && ninja -C build
 | `memorialise quit` | Finishes the recording and ends the program |
 
 - The first time a game runs, the system asks which window to record. Later runs reuse the choice.
-- The default shortcut for a shot is Alt+F10. Plasma may ask to confirm it, and can change it in System Settings.
+- The default shortcut for a shot is Alt+F10. Plasma asks to confirm it once, and it does not work until then. You can
+  change it in System Settings.
 - Recordings go to `Memorialise/sessions` and `Memorialise/shots` in the videos folder.
+- The video keeps the size the window had at the start, so a new session file begins when the game changes size, such
+  as going fullscreen.
 - Audio tracks: mix, game, microphone, Discord clients.
 
 ## Settings
