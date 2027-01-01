@@ -14,6 +14,9 @@
 
 namespace {
 
+const int pollInterval = 2000;
+const int fastPollInterval = 400; // while a game goes unrecorded after the picture was lost
+
 // The game's audio name from an earlier run, so that recording need not wait for the first sound.
 QSettings audioNames()
 {
@@ -34,6 +37,7 @@ Controller::Controller(Settings settings, QObject *parent)
     connect(&m_recorder, &GsrRecorder::started, this, [this] {
         m_state = State::Recording;
         m_recordingPolls = 0;
+        m_pollTimer.setInterval(pollInterval);
         m_sinceRecording.start();
         if (std::exchange(m_announced, true))
             return;
@@ -50,7 +54,7 @@ Controller::Controller(Settings settings, QObject *parent)
     connect(&m_recorder, &GsrRecorder::finished, this, &Controller::recorderFinished);
 
     connect(&m_pollTimer, &QTimer::timeout, this, &Controller::poll);
-    m_pollTimer.start(2000);
+    m_pollTimer.start(pollInterval);
     connect(&m_cleanTimer, &QTimer::timeout, this, &Controller::cleanDisk);
     m_cleanTimer.start(60000);
 }
@@ -79,6 +83,7 @@ void Controller::poll()
             m_recorder.stop(); // recorderFinished() resets the state
         else
             m_state = State::Idle;
+        m_pollTimer.setInterval(pollInterval);
         return;
     }
 
@@ -199,6 +204,7 @@ void Controller::recorderFinished(bool wasRecording)
     }
     if (pictureLost) {
         m_windowPolls = 0; // the window may still be changing
+        m_pollTimer.setInterval(fastPollInterval);
         m_state = State::WaitingForWindow;
         return;
     }

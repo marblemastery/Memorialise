@@ -70,8 +70,18 @@ Item {
             AppButton { text: "←"; Accessible.name: qsTr("Back"); onClicked: page.closed() }
             Column {
                 Layout.fillWidth: true
-                Text { text: page.recording.gameName; color: Theme.text; font.pixelSize: 20; font.weight: Font.Bold }
+                Text { width: parent.width; elide: Text.ElideRight; text: page.recording.gameName; color: Theme.text; font.pixelSize: 20; font.weight: Font.Bold }
                 Text { text: Theme.date(page.recording.time); color: Theme.muted; font.pixelSize: 13 }
+            }
+            RowLayout {
+                visible: page.recording.parts.length > 1
+                spacing: 6
+                AppButton { text: "‹"; Accessible.name: qsTr("Previous part"); enabled: page.part > 0; onClicked: page.openPart(page.part - 1) }
+                Text {
+                    text: qsTr("Part %1 of %2").arg(page.part + 1).arg(page.recording.parts.length)
+                    color: Theme.text; font.pixelSize: 13
+                }
+                AppButton { text: "›"; Accessible.name: qsTr("Next part"); enabled: page.part + 1 < page.recording.parts.length; onClicked: page.openPart(page.part + 1) }
             }
             AppButton { text: qsTr("Show folder"); onClicked: library.showInFolder(page.file.path) }
             AppButton { text: qsTr("Delete"); danger: true; onClicked: confirmDelete.open() }
@@ -97,14 +107,6 @@ Item {
                 text: Theme.duration(player.position) + " / " + Theme.duration(page.length)
                 color: Theme.text; font.pixelSize: 14
             }
-            Text { visible: parts.visible; text: qsTr("Part"); color: Theme.muted; font.pixelSize: 13 }
-            Choice {
-                id: parts
-                visible: page.recording.parts.length > 1 && page.recording.parts.length <= 8
-                options: page.recording.parts.map((p, i) => ({ text: String(i + 1), value: i }))
-                value: page.part
-                onChosen: value => page.openPart(value)
-            }
             Item { Layout.fillWidth: true }
             Text { visible: player.audioTracks.length > 1; text: qsTr("Listen to"); color: Theme.muted; font.pixelSize: 13 }
             Choice {
@@ -116,7 +118,7 @@ Item {
                 value: Math.max(0, player.activeAudioTrack)
                 onChosen: value => player.activeAudioTrack = value
             }
-            Slider { id: volume; from: 0; to: 1; value: 0.8; Layout.preferredWidth: 110; Accessible.name: qsTr("Volume") }
+            Slider { id: volume; focusPolicy: Qt.TabFocus; from: 0; to: 1; value: 0.8; Layout.preferredWidth: 110; Accessible.name: qsTr("Volume") }
         }
 
         // The accent frame is the part that will be saved.
@@ -174,6 +176,7 @@ Item {
             }
             CheckBox {
                 id: exact
+                focusPolicy: Qt.TabFocus
                 text: qsTr("Exact cut (slower)")
                 indicator: Rectangle {
                     width: 20; height: 20; radius: 5; y: (exact.height - height) / 2

@@ -7,7 +7,7 @@ ApplicationWindow {
     id: window
     width: 1280
     height: 800
-    minimumWidth: 900
+    minimumWidth: 1120
     minimumHeight: 600
     visible: true
     title: "Memorialise"

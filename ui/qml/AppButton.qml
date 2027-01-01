@@ -6,6 +6,7 @@ Button {
     id: control
     property bool primary: false
     property bool danger: false
+    focusPolicy: Qt.TabFocus // a click leaves the keys, such as Space, to the page
     implicitHeight: 38
     leftPadding: 16
     rightPadding: 16

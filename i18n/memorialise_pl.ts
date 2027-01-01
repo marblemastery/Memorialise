@@ -298,8 +298,16 @@
         <translation>Anuluj</translation>
     </message>
     <message>
-        <source>Part</source>
-        <translation>Część</translation>
+        <source>Previous part</source>
+        <translation>Poprzednia część</translation>
+    </message>
+    <message>
+        <source>Part %1 of %2</source>
+        <translation>Część %1 z %2</translation>
+    </message>
+    <message>
+        <source>Next part</source>
+        <translation>Następna część</translation>
     </message>
 </context>
 <context>
