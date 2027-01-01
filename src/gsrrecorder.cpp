@@ -53,11 +53,10 @@ bool GsrRecorder::start(const GsrOptions &options, QString *error)
         *error = QStringLiteral("gpu-screen-recorder did not start: ") + m_process.errorString();
         return false;
     }
-    // The first portal run waits here for the window choice, so allow a minute.
     QElapsedTimer timer;
     timer.start();
     while (!QFile::exists(options.socket)) {
-        if (m_process.waitForFinished(100) || timer.elapsed() > 60000) {
+        if (m_process.waitForFinished(100) || timer.elapsed() > 10000) {
             *error = QStringLiteral("gpu-screen-recorder ended or did not open its IPC socket");
             stop();
             return false;

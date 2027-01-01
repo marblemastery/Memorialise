@@ -51,8 +51,11 @@ KWinScreencast::~KWinScreencast()
 std::optional<uint32_t> KWinScreencast::start(const QString &windowUuid, int timeoutMs)
 {
     static const wl_registry_listener registryListener = {ScreencastEvents::global, ScreencastEvents::globalRemove};
-    static const zkde_screencast_stream_unstable_v1_listener streamListener = {
-        ScreencastEvents::closed, ScreencastEvents::created, ScreencastEvents::failed};
+    // Newer protocol files add events that version 3, the one bound here, never sends.
+    static zkde_screencast_stream_unstable_v1_listener streamListener = {};
+    streamListener.closed = ScreencastEvents::closed;
+    streamListener.created = ScreencastEvents::created;
+    streamListener.failed = ScreencastEvents::failed;
 
     m_display = wl_display_connect(nullptr);
     if (!m_display) {

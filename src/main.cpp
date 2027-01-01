@@ -81,8 +81,19 @@ QString gstEncoder()
 {
     const QList<QPair<QString, QString>> encoders = {
         {"nvh264enc", "nvh264enc"}, {"vah264enc", "vah264enc"}, {"x264enc", "x264enc tune=zerolatency speed-preset=veryfast"}};
+    const auto exists = [](const QString &element) {
+        return QProcess::execute("gst-inspect-1.0", {"--exists", element}) == 0;
+    };
+    // GStreamer caches a failed CUDA start and then hides NVENC, so look again with a registry of our own.
+    if (QFileInfo::exists("/proc/driver/nvidia/version") && !exists("nvh264enc")) {
+        const QString registry = QDir::tempPath() + QStringLiteral("/memorialise-gst-%1.bin").arg(getuid());
+        QFile::remove(registry);
+        qputenv("GST_REGISTRY", registry.toUtf8());
+        if (!exists("nvh264enc"))
+            out() << "Warning: NVIDIA card found, but GStreamer does not offer NVENC" << Qt::endl;
+    }
     for (const auto &[element, pipeline] : encoders) {
-        if (QProcess::execute("gst-inspect-1.0", {"--exists", element}) == 0)
+        if (exists(element))
             return pipeline;
     }
     return {};
@@ -224,9 +235,14 @@ int record(const QString &outputDir, const QString &target, int replaySeconds, c
         out() << error << Qt::endl;
         return 1;
     }
-    const QJsonObject session = recorder.request("start-replay-recording");
-    out() << "Session recording: " << session["result"].toString() << ' ' << session["data"].toString()
-          << "\nPress Enter to save a shot, Ctrl+C to stop" << Qt::endl;
+    // The IPC socket opens before the portal dialog is answered. The reply comes once recording can start.
+    const QJsonObject session = recorder.request("start-replay-recording", {}, 120000);
+    if (session["result"].toString() != QLatin1String("ok")) {
+        out() << "Recording did not start: " << session["data"].toString() << Qt::endl;
+        recorder.stop();
+        return 1;
+    }
+    out() << "Session recording started\nPress Enter to save a shot, Ctrl+C to stop" << Qt::endl;
 
     bool readInput = true;
     while (!interrupted && recorder.running() && findGame(key)) {

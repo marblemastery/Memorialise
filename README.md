@@ -25,5 +25,8 @@ cmake -G Ninja -B build && ninja -C build
 `record` uses the system dialog the first time a game runs and asks the portal to remember the choice for that game.
 Audio tracks: mix, game, microphone, other apps (`--app`, Discord by default).
 
+`capture-window` may work without `install-permission`: KWin 6.8.4 on CachyOS offered the protocol to every program.
+KWin 5.27 refused without it.
+
 `install-permission` gives the program at its current path access to any window on the screen. To take it back, delete
 `~/.local/share/applications/memorialise-proto.desktop`.
