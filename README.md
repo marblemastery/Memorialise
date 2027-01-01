@@ -43,6 +43,8 @@ stop recording: use the tray icon for that.
 - **Export for Discord** writes an MP4 under the chosen size to `exports/`, with the mix as its only audio track.
 - Keys in the player: Space plays and pauses, the arrows jump 5 s, I and O set the start and the end, Esc goes back.
 - A session appears in the library once its recording has ended. Deleted files go to the trash.
+- When the game window changes its size, the recording goes on in a new file. The library shows such files as one session
+  with parts; each part is played and cut on its own, and deleting the session deletes all of them.
 
 The texts are in English in the code. After changing them run `ninja -C build memorialise-ui_lupdate` and translate
 `i18n/memorialise_pl.ts`.

@@ -36,11 +36,12 @@ Item {
             required property double size
             required property double duration
             required property url thumbnail
+            required property var parts
             width: grid.cellWidth
             height: grid.cellHeight
             padding: 8
             Accessible.name: gameName + ", " + Theme.date(time)
-            onClicked: page.opened({ path: path, url: url, gameName: gameName, shot: shot, time: time, duration: duration })
+            onClicked: page.opened({ gameName: gameName, time: time, parts: parts })
 
             contentItem: Column {
                 spacing: 9
@@ -77,7 +78,8 @@ Item {
                     width: parent.width
                     spacing: 3
                     Text { width: parent.width; text: card.gameName; color: Theme.text; font.pixelSize: 14; font.weight: Font.DemiBold; elide: Text.ElideRight }
-                    Text { text: Theme.date(card.time) + "  ·  " + Theme.size(card.size); color: Theme.muted; font.pixelSize: 12 }
+                    Text { text: Theme.date(card.time) + "  ·  " + Theme.size(card.size)
+                                + (card.parts.length > 1 ? "  ·  " + qsTr("Parts: %1").arg(card.parts.length) : ""); color: Theme.muted; font.pixelSize: 12 }
                 }
             }
         }

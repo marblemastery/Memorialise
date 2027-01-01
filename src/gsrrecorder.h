@@ -30,6 +30,9 @@ struct GsrOptions {
 // On NVIDIA, NVENC garbles videos whose width is not a multiple of 64, so widthStep is 64 there.
 QSize videoSizeLimit(QSize window, int maxHeight, int widthStep);
 
+// Whether a message of gpu-screen-recorder says that it gets no more frames.
+bool isPictureLost(const QByteArray &line);
+
 // Each "-a" becomes one track: mix, game, microphone, voice apps.
 QStringList gsrArguments(const GsrOptions &options);
 
@@ -54,6 +57,8 @@ signals:
     void started();
     void shotSaved(const QString &file);
     void shotFailed(const QString &reason);
+    // The video froze while the recorder runs on, as happens after some window resizes.
+    void pictureLost();
     // wasRecording is false when the dialog was cancelled or the start failed.
     void finished(bool wasRecording);
 
@@ -62,6 +67,7 @@ private:
     void request(const QString &name, Reply reply);
     void connectSocket();
     void readReplies();
+    void readLog();
     void interrupt();
     void end();
 
@@ -76,4 +82,5 @@ private:
     int m_nextId = 1;
     bool m_recording = false;
     bool m_stopping = false;
+    QByteArray m_log; // the unfinished last line of its messages
 };

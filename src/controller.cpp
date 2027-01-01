@@ -22,6 +22,11 @@ QSettings audioNames()
 
 } // namespace
 
+bool isSameSize(QSize a, QSize b)
+{
+    return qAbs(a.width() - b.width()) <= 4 && qAbs(a.height() - b.height()) <= 4;
+}
+
 Controller::Controller(Settings settings, QObject *parent)
     : QObject(parent)
     , m_settings(std::move(settings))
@@ -41,6 +46,7 @@ Controller::Controller(Settings settings, QObject *parent)
     });
     connect(&m_recorder, &GsrRecorder::shotFailed, this,
             [this](const QString &reason) { emit announce(tr("Shot not saved: %1").arg(reason)); });
+    connect(&m_recorder, &GsrRecorder::pictureLost, this, &Controller::restartAfterPictureLoss);
     connect(&m_recorder, &GsrRecorder::finished, this, &Controller::recorderFinished);
 
     connect(&m_pollTimer, &QTimer::timeout, this, &Controller::poll);
@@ -84,6 +90,7 @@ void Controller::poll()
         m_announced = false;
         m_firstFile = true;
         m_restarts = 0;
+        m_pictureLosses = 0;
         m_state = State::WaitingForWindow;
         qInfo("Found %s (%s)", qPrintable(m_game.name), qPrintable(m_game.key()));
         [[fallthrough]];
@@ -94,7 +101,7 @@ void Controller::poll()
         const auto window = gameWindow(kwinWindows(&error), game->pids);
         const QSize size = window ? QSize(window->width, window->height) : QSize();
         const bool usable = !error.isEmpty() || (size.width() >= 640 && size.height() >= 360);
-        m_windowPolls = !usable ? 0 : size == m_windowSize ? m_windowPolls + 1 : 1;
+        m_windowPolls = !usable ? 0 : isSameSize(size, m_windowSize) ? m_windowPolls + 1 : 1;
         m_windowSize = size;
         if (m_windowPolls < 3 || m_quitting)
             return;
@@ -131,12 +138,22 @@ void Controller::checkWindowSize(const Game &game)
     if (!window || m_state != State::Recording || m_quitting)
         return;
     const QSize size(window->width, window->height);
-    const bool settled = size == m_windowSize;
+    const bool settled = isSameSize(size, m_windowSize);
     m_windowSize = size;
-    if (!settled || size == m_recordedSize || size.width() < 640 || size.height() < 360)
+    if (!settled || isSameSize(size, m_recordedSize) || size.width() < 640 || size.height() < 360)
         return;
     qInfo("The game window changed to %dx%d, starting a new file", size.width(), size.height());
     m_resizing = true;
+    m_recorder.stop();
+}
+
+void Controller::restartAfterPictureLoss()
+{
+    // The limit keeps a recorder that always fails from filling the disk with short files.
+    if (m_state != State::Recording || m_quitting || m_resizing || ++m_pictureLosses > 20)
+        return;
+    qWarning("The recorder lost the picture, starting a new file");
+    m_pictureLost = true;
     m_recorder.stop();
 }
 
@@ -167,8 +184,9 @@ void Controller::startRecording()
 void Controller::recorderFinished(bool wasRecording)
 {
     const bool resizing = std::exchange(m_resizing, false);
+    const bool pictureLost = std::exchange(m_pictureLost, false);
     const bool firstFile = std::exchange(m_firstFile, false);
-    if (wasRecording && !resizing)
+    if (wasRecording && !resizing && !pictureLost)
         emit notify(tr("Recording saved"), m_game.name);
     cleanDisk();
     if (m_quitting) {
@@ -177,6 +195,11 @@ void Controller::recorderFinished(bool wasRecording)
     }
     if (!runningGame()) {
         m_state = State::Idle;
+        return;
+    }
+    if (pictureLost) {
+        m_windowPolls = 0; // the window may still be changing
+        m_state = State::WaitingForWindow;
         return;
     }
     if (resizing) {

@@ -8,6 +8,7 @@
 #include <QUrl>
 
 #include <algorithm>
+#include <numeric>
 
 namespace {
 
@@ -76,6 +77,36 @@ QStringList exportArguments(const QString &input, const QString &output, qint64 
             "-b:a", QStringLiteral("%1k").arg(audioKbit), "-ac", "2", "-movflags", "+faststart", "file:" + output};
 }
 
+QList<QList<int>> groupRecordings(const QList<Recording> &recordings)
+{
+    QList<int> order(recordings.size());
+    std::iota(order.begin(), order.end(), 0);
+    std::stable_sort(order.begin(), order.end(), [&](int a, int b) { return recordings[a].time < recordings[b].time; });
+    QList<QList<int>> groups;
+    QHash<QString, int> latest; // the last session group of each game
+    for (const int i : std::as_const(order)) {
+        const Recording &recording = recordings[i];
+        if (!recording.shot) {
+            // The name has the start, the file time is the end.
+            const QDateTime start = QDateTime::fromString(QFileInfo(recording.path).completeBaseName(), "'Video_'yyyy-MM-dd_HH-mm-ss");
+            const int group = latest.value(recording.game, -1);
+            if (group >= 0 && start.isValid()) {
+                const qint64 gap = recordings[groups[group].constLast()].time.secsTo(start);
+                if (gap >= -2 && gap <= 20) {
+                    groups[group].append(i);
+                    continue;
+                }
+            }
+            latest[recording.game] = int(groups.size());
+        }
+        groups.append(QList<int>{i});
+    }
+    std::stable_sort(groups.begin(), groups.end(), [&](const QList<int> &a, const QList<int> &b) {
+        return recordings[a.constLast()].time > recordings[b.constLast()].time;
+    });
+    return groups;
+}
+
 Library::Library(const QString &outputDir, QObject *parent)
     : QAbstractListModel(parent)
     , m_outputDir(outputDir)
@@ -123,15 +154,23 @@ QVariant Library::data(const QModelIndex &index, int role) const
 {
     if (!checkIndex(index, CheckIndexOption::IndexIsValid))
         return {};
-    const Recording &recording = m_all.at(m_visible.at(index.row()));
+    const QList<int> &parts = m_visible.at(index.row());
+    const Recording &recording = m_all.at(parts.constFirst());
     switch (role) {
     case PathRole: return recording.path;
     case UrlRole: return QUrl::fromLocalFile(recording.path);
     case GameRole: return recording.game;
     case ShotRole: return recording.shot;
-    case TimeRole: return recording.time;
-    case SizeRole: return recording.size;
-    case DurationRole: return recording.durationMs;
+    case TimeRole: return m_all.at(parts.constLast()).time;
+    case SizeRole: return std::accumulate(parts.cbegin(), parts.cend(), qint64(0), [&](qint64 n, int i) { return n + m_all.at(i).size; });
+    case DurationRole:
+        return std::accumulate(parts.cbegin(), parts.cend(), qint64(0), [&](qint64 n, int i) { return n + m_all.at(i).durationMs; });
+    case PartsRole: {
+        QVariantList list;
+        for (const int i : parts)
+            list.append(QVariantMap{{"path", m_all.at(i).path}, {"url", QUrl::fromLocalFile(m_all.at(i).path)}, {"duration", m_all.at(i).durationMs}});
+        return list;
+    }
     case ThumbnailRole: return recording.thumbnail.isEmpty() ? QUrl() : QUrl::fromLocalFile(recording.thumbnail);
     }
     return {};
@@ -140,7 +179,7 @@ QVariant Library::data(const QModelIndex &index, int role) const
 QHash<int, QByteArray> Library::roleNames() const
 {
     return {{PathRole, "path"}, {UrlRole, "url"}, {GameRole, "gameName"}, {ShotRole, "shot"}, {TimeRole, "time"},
-            {SizeRole, "size"}, {DurationRole, "duration"}, {ThumbnailRole, "thumbnail"}};
+            {SizeRole, "size"}, {DurationRole, "duration"}, {ThumbnailRole, "thumbnail"}, {PartsRole, "parts"}};
 }
 
 void Library::setOutputDir(const QString &dir)
@@ -214,11 +253,11 @@ void Library::applyFilter()
 {
     beginResetModel();
     m_visible.clear();
-    for (int i = 0; i < m_all.size(); ++i) {
-        const Recording &recording = m_all.at(i);
+    for (const QList<int> &group : groupRecordings(m_all)) {
+        const Recording &recording = m_all.at(group.constFirst());
         if ((m_kind.isEmpty() || (m_kind == QLatin1String("shot")) == recording.shot)
             && (m_game.isEmpty() || recording.game == m_game))
-            m_visible.append(i);
+            m_visible.append(group);
     }
     endResetModel();
     emit changed();
@@ -260,9 +299,11 @@ void Library::inspected()
         const QString thumbnail = thumbnailPath(*recording);
         if (QFileInfo(thumbnail).size() > 0)
             recording->thumbnail = thumbnail;
-        const int row = int(m_visible.indexOf(int(recording - m_all.data())));
-        if (row >= 0)
-            emit dataChanged(index(row), index(row), {DurationRole, ThumbnailRole});
+        const int i = int(recording - m_all.data());
+        for (int row = 0; row < count(); ++row) {
+            if (m_visible.at(row).contains(i))
+                emit dataChanged(index(row), index(row), {DurationRole, ThumbnailRole, PartsRole});
+        }
     }
     QMetaObject::invokeMethod(this, &Library::inspectNext, Qt::QueuedConnection);
 }
@@ -295,12 +336,13 @@ void Library::startJob(const QString &folder, const QString &prefix, const QStri
     m_job.start("ffmpeg", arguments(m_jobOutput));
 }
 
-bool Library::moveToTrash(const QString &path)
+bool Library::moveToTrash(const QStringList &paths)
 {
-    if (!find(path) || !QFile::moveToTrash(path))
-        return false;
+    bool ok = true;
+    for (const QString &path : paths)
+        ok = find(path) && QFile::moveToTrash(path) && ok;
     refresh();
-    return true;
+    return ok;
 }
 
 void Library::showInFolder(const QString &path) const

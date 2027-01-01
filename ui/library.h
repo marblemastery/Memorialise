@@ -29,6 +29,10 @@ QStringList trimArguments(const QString &input, const QString &output, qint64 st
 // A small MP4 for sharing: the mix as the only audio track, sized to fit in megabytes.
 QStringList exportArguments(const QString &input, const QString &output, qint64 startMs, qint64 endMs, int megabytes);
 
+// Puts the files of one run of a game together: a new file follows the last one at once when the window
+// changes. Each group holds indexes into recordings, oldest first; the newest group comes first.
+QList<QList<int>> groupRecordings(const QList<Recording> &recordings);
+
 class Library : public QAbstractListModel
 {
     Q_OBJECT
@@ -57,7 +61,7 @@ public:
     Q_INVOKABLE void refresh();
     Q_INVOKABLE void trim(const QString &path, qint64 startMs, qint64 endMs, bool exact);
     Q_INVOKABLE void exportForSharing(const QString &path, qint64 startMs, qint64 endMs, int megabytes);
-    Q_INVOKABLE bool moveToTrash(const QString &path);
+    Q_INVOKABLE bool moveToTrash(const QStringList &paths);
     Q_INVOKABLE void showInFolder(const QString &path) const;
 
 signals:
@@ -68,7 +72,7 @@ signals:
     void jobFinished(bool ok, const QString &file, const QString &message);
 
 private:
-    enum Role { PathRole = Qt::UserRole + 1, UrlRole, GameRole, ShotRole, TimeRole, SizeRole, DurationRole, ThumbnailRole };
+    enum Role { PathRole = Qt::UserRole + 1, UrlRole, GameRole, ShotRole, TimeRole, SizeRole, DurationRole, ThumbnailRole, PartsRole };
     void applyFilter();
     void inspectNext();
     void inspected();
@@ -80,7 +84,7 @@ private:
     QString m_kind;
     QString m_game;
     QList<Recording> m_all;
-    QList<int> m_visible;
+    QList<QList<int>> m_visible; // the files of each entry
     QQueue<QString> m_queue;
     QString m_inspecting;
     QProcess m_probe;

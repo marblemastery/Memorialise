@@ -9,15 +9,25 @@ Item {
     property var recording
     signal closed()
 
+    // A session has several files when the game window changed its size. Each is played and cut on its own.
+    property int part: 0
+    readonly property var file: recording.parts[part]
+
     property real from: 0
     property real to: 0
-    readonly property real length: player.duration > 0 ? player.duration : recording.duration
+    readonly property real length: player.duration > 0 ? player.duration : file.duration
     property string message: ""
     property string resultFile: ""
 
     onLengthChanged: if (to === 0 || to > length) to = length
     Component.onCompleted: { to = length; player.play(); forceActiveFocus() }
 
+    function openPart(index) {
+        part = index
+        from = 0
+        to = file.duration
+        player.play()
+    }
     function toggle() {
         if (player.playbackState === MediaPlayer.PlayingState) player.pause()
         else player.play()
@@ -33,9 +43,13 @@ Item {
 
     MediaPlayer {
         id: player
-        source: page.recording.url
+        source: page.file.url
         audioOutput: AudioOutput { volume: volume.value }
         videoOutput: video
+        onMediaStatusChanged: {
+            if (mediaStatus === MediaPlayer.EndOfMedia && page.part + 1 < page.recording.parts.length)
+                Qt.callLater(page.openPart, page.part + 1)
+        }
         onErrorOccurred: (error, text) => page.message = text
     }
     Connections {
@@ -59,7 +73,7 @@ Item {
                 Text { text: page.recording.gameName; color: Theme.text; font.pixelSize: 20; font.weight: Font.Bold }
                 Text { text: Theme.date(page.recording.time); color: Theme.muted; font.pixelSize: 13 }
             }
-            AppButton { text: qsTr("Show folder"); onClicked: library.showInFolder(page.recording.path) }
+            AppButton { text: qsTr("Show folder"); onClicked: library.showInFolder(page.file.path) }
             AppButton { text: qsTr("Delete"); danger: true; onClicked: confirmDelete.open() }
         }
 
@@ -82,6 +96,14 @@ Item {
             Text {
                 text: Theme.duration(player.position) + " / " + Theme.duration(page.length)
                 color: Theme.text; font.pixelSize: 14
+            }
+            Text { visible: parts.visible; text: qsTr("Part"); color: Theme.muted; font.pixelSize: 13 }
+            Choice {
+                id: parts
+                visible: page.recording.parts.length > 1 && page.recording.parts.length <= 8
+                options: page.recording.parts.map((p, i) => ({ text: String(i + 1), value: i }))
+                value: page.part
+                onChosen: value => page.openPart(value)
             }
             Item { Layout.fillWidth: true }
             Text { visible: player.audioTracks.length > 1; text: qsTr("Listen to"); color: Theme.muted; font.pixelSize: 13 }
@@ -171,7 +193,7 @@ Item {
             }
             AppButton { visible: page.resultFile !== "" && !library.working; text: qsTr("Show file"); onClicked: library.showInFolder(page.resultFile) }
             AppButton { text: qsTr("Export for Discord"); enabled: !library.working; onClicked: exportPopup.open() }
-            AppButton { text: qsTr("Save clip"); primary: true; enabled: !library.working; onClicked: library.trim(page.recording.path, page.from, page.to, exact.checked) }
+            AppButton { text: qsTr("Save clip"); primary: true; enabled: !library.working; onClicked: library.trim(page.file.path, page.from, page.to, exact.checked) }
         }
     }
 
@@ -197,7 +219,7 @@ Item {
             }
             AppButton {
                 text: qsTr("Export"); primary: true
-                onClicked: { library.exportForSharing(page.recording.path, page.from, page.to, exportPopup.megabytes); exportPopup.close() }
+                onClicked: { library.exportForSharing(page.file.path, page.from, page.to, exportPopup.megabytes); exportPopup.close() }
             }
         }
     }
@@ -217,7 +239,7 @@ Item {
                     text: qsTr("Move to trash"); danger: true
                     onClicked: {
                         player.stop()
-                        if (library.moveToTrash(page.recording.path)) page.closed()
+                        if (library.moveToTrash(page.recording.parts.map(p => p.path))) page.closed()
                         else { confirmDelete.close(); page.message = qsTr("The file could not be moved to the trash.") }
                     }
                 }

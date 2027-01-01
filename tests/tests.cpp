@@ -1,5 +1,6 @@
 #include "audiostreams.h"
 #include "diskcleaner.h"
+#include "controller.h"
 #include "gamedetector.h"
 #include "gsrrecorder.h"
 #include "kwinwindows.h"
@@ -191,6 +192,35 @@ private slots:
         QCOMPARE(videoSizeLimit({3440, 1440}, 1080, 64).width(), 2560);
         QCOMPARE(videoSizeLimit({}, 720, 64), QSize(1280, 720));
         QCOMPARE(videoSizeLimit({}, 0, 64), QSize());
+    }
+
+    void sessionPartsBelongTogether()
+    {
+        const auto session = [](const QString &game, const QString &start, const QString &end, bool shot = false) {
+            Recording recording;
+            recording.path = "/x/" + game + "/Video_2027-01-01_" + start + ".mkv";
+            recording.game = game;
+            recording.shot = shot;
+            recording.time = QDateTime::fromString("2027-01-01_" + end, "yyyy-MM-dd_HH-mm-ss");
+            return recording;
+        };
+        const QList<Recording> recordings = {
+            session("A", "12-30-00", "13-00-00"), // another run
+            session("A", "12-10-03", "12-20-00"), // follows the first at once
+            session("A", "12-10-04", "12-10-04", true), // a shot in between
+            session("B", "12-10-02", "12-10-20"), // another game
+            session("A", "12-00-00", "12-10-01"),
+        };
+        const QList<QList<int>> expected = {{0}, {4, 1}, {3}, {2}};
+        QCOMPARE(groupRecordings(recordings), expected);
+    }
+
+    void resizeAndPictureLossAreRecognised()
+    {
+        QVERIFY(isSameSize({1216, 952}, {1216, 953}));
+        QVERIFY(!isSameSize({1216, 952}, {1280, 952}));
+        QVERIFY(isPictureLost("gsr error: pipewire stream error: error alloc buffers: Invalid argument"));
+        QVERIFY(!isPictureLost("update fps: 60, damage fps: 60"));
     }
 
     void libraryTrimsAndExports()

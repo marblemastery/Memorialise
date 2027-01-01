@@ -10,6 +10,9 @@
 
 #include <optional>
 
+// Windows on a scaled screen can change by a pixel without being resized.
+bool isSameSize(QSize a, QSize b);
+
 // Watches for games and records the current one from its first window until it exits.
 class Controller : public QObject
 {
@@ -38,6 +41,7 @@ private:
 
     void poll();
     void startRecording();
+    void restartAfterPictureLoss();
     void checkWindowSize(const Game &game);
     void recorderFinished(bool wasRecording);
     void cleanDisk();
@@ -58,10 +62,12 @@ private:
     QSize m_recordedSize;
     int m_windowPolls = 0; // how often windowSize was seen in a row
     int m_recordingPolls = 0;
-    int m_restarts = 0;
+    int m_restarts = 0; // after crashes
+    int m_pictureLosses = 0;
     bool m_polling = false;
     bool m_quitting = false;
     bool m_resizing = false;
+    bool m_pictureLost = false;
     bool m_firstFile = false; // the current file is the first one of this run of the game
     bool m_announced = false; // once per run of a game
 };

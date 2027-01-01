@@ -54,10 +54,16 @@ QStringList gsrArguments(const GsrOptions &options)
     return args;
 }
 
+bool isPictureLost(const QByteArray &line)
+{
+    return line.contains("error alloc buffers"); // PipeWire could not renegotiate the stream
+}
+
 GsrRecorder::GsrRecorder(QObject *parent)
     : QObject(parent)
 {
-    m_process.setProcessChannelMode(QProcess::ForwardedChannels);
+    m_process.setProcessChannelMode(QProcess::ForwardedOutputChannel);
+    connect(&m_process, &QProcess::readyReadStandardError, this, &GsrRecorder::readLog);
     connect(&m_process, &QProcess::finished, this, &GsrRecorder::end);
     connect(&m_process, &QProcess::errorOccurred, this, [this](QProcess::ProcessError error) {
         if (error == QProcess::FailedToStart) {
@@ -113,6 +119,7 @@ void GsrRecorder::start(const GsrOptions &options)
     m_recording = false;
     m_stopping = false;
     m_replies.clear();
+    m_log.clear();
     m_sinceStart.start();
     m_connectTimer.start();
     m_process.start(QStringLiteral("gpu-screen-recorder"), gsrArguments(options));
@@ -182,6 +189,18 @@ void GsrRecorder::readReplies()
         if (const Reply reply = m_replies.take(message["id"].toInt()))
             reply(message["result"].toString() == QLatin1String("ok"), message["data"].toString());
     }
+}
+
+void GsrRecorder::readLog()
+{
+    const QByteArray text = m_process.readAllStandardError();
+    fwrite(text.constData(), 1, size_t(text.size()), stderr);
+    m_log += text;
+    bool lost = false;
+    for (qsizetype end; (end = m_log.indexOf('\n')) >= 0; m_log.remove(0, end + 1))
+        lost |= isPictureLost(m_log.left(end));
+    if (lost && m_recording && !m_stopping)
+        emit pictureLost();
 }
 
 void GsrRecorder::end()

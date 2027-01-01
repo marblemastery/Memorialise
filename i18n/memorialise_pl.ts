@@ -99,6 +99,10 @@
         <source>Nothing here yet. Start a game and Memorialise records it.</source>
         <translation>Jeszcze nic tu nie ma. Uruchom grę, a Memorialise ją nagra.</translation>
     </message>
+    <message>
+        <source>Parts: %1</source>
+        <translation>Części: %1</translation>
+    </message>
 </context>
 <context>
     <name>Main</name>
@@ -292,6 +296,10 @@
     <message>
         <source>Cancel</source>
         <translation>Anuluj</translation>
+    </message>
+    <message>
+        <source>Part</source>
+        <translation>Część</translation>
     </message>
 </context>
 <context>
