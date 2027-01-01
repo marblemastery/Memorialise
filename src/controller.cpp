@@ -279,7 +279,7 @@ void Controller::saveShotFromParts()
         return;
     }
     m_joiner.join(pieces, m_settings.outputDir + "/shots/" + safeName(m_game.name) + "/Replay_"
-                              + now.toString("yyyy-MM-dd_HH-mm-ss") + ".mkv", m_settings.fps);
+                              + now.toString("yyyy-MM-dd_HH-mm-ss-zzz") + ".mkv", m_settings.fps);
     emit announce(tr("Shot saved"));
 }
 

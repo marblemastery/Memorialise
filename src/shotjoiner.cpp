@@ -41,9 +41,9 @@ QStringList joinArguments(const QList<ShotPiece> &pieces, const QString &output,
     for (int track = 0; track < audioTracks; ++track)
         args += {"-map", QStringLiteral("[a%1]").arg(track)};
     if (nvenc)
-        args += {"-c:v", "h264_nvenc", "-preset", "p5", "-cq", "20", "-b:v", "0"};
+        args += {"-c:v", "h264_nvenc", "-preset", "p5", "-cq", "25", "-b:v", "0"};
     else
-        args += {"-c:v", "libx264", "-preset", "veryfast", "-crf", "20"};
+        args += {"-c:v", "libx264", "-preset", "veryfast", "-crf", "22"};
     return args + QStringList{"-g", QString::number(fps * 2), "-c:a", "aac", "-b:a", "192k", "-f", "matroska", "file:" + output};
 }
 
