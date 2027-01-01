@@ -11,6 +11,9 @@ cmake -G Ninja -B build && ninja -C build
 ./build/memorialise-tests
 ```
 
+Or as a package: `cd packaging && makepkg -si`. Open Memorialise from the application menu once; that also adds it to
+autostart and replaces the entries of an earlier `memorialise install`.
+
 ## Use
 
 | Command | What it does |

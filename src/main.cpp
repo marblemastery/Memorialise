@@ -68,15 +68,23 @@ bool writeDesktopFile(const QString &dir, const QString &program)
 // The shortcut needs the application entry. The autostart entry starts Memorialise at login.
 int install()
 {
-    const QString icons = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + "/icons/hicolor/256x256/apps";
-    const QString icon = QStringLiteral("%1/%2.png").arg(icons, QLatin1String(appId));
-    QDir().mkpath(icons);
+    const QString name = QLatin1String(appId);
+    const QString data = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation);
+    const QString applications = data + "/applications";
+    const QString icons = data + "/icons/hicolor/256x256/apps";
+    const QString icon = icons + "/" + name + ".png";
     QFile::remove(icon); // from an older version
-    if (QFile::copy(":/icon.png", icon))
-        QFile::setPermissions(icon, QFile::ReadOwner | QFile::WriteOwner | QFile::ReadGroup | QFile::ReadOther);
-    const bool ok = writeDesktopFile(QStandardPaths::writableLocation(QStandardPaths::ApplicationsLocation), "memorialise-ui")
-        && writeDesktopFile(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + "/autostart", "memorialise");
-    return ok ? 0 : 1;
+    bool ok = true;
+    if (QFile::exists(QCoreApplication::applicationDirPath() + "/../share/applications/" + name + ".desktop")) {
+        // A package brings its own entry. One from an earlier build would hide it and start that build.
+        QFile::remove(applications + "/" + name + ".desktop");
+    } else {
+        QDir().mkpath(icons);
+        if (QFile::copy(":/icon.png", icon))
+            QFile::setPermissions(icon, QFile::ReadOwner | QFile::WriteOwner | QFile::ReadGroup | QFile::ReadOther);
+        ok = writeDesktopFile(applications, "memorialise-ui");
+    }
+    return writeDesktopFile(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + "/autostart", "memorialise") && ok ? 0 : 1;
 }
 
 int control(const QString &method)

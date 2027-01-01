@@ -71,3 +71,11 @@ enable_testing()
 add_executable(memorialise-tests tests/tests.cpp)
 target_link_libraries(memorialise-tests PRIVATE memorialise-core memorialise-library Qt6::Test)
 add_test(NAME memorialise-tests COMMAND memorialise-tests)
+
+include(GNUInstallDirs)
+install(TARGETS memorialise memorialise-ui RUNTIME)
+install(FILES packaging/io.github.marblemastery.memorialise.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
+install(FILES ui/icon.png DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/256x256/apps
+    RENAME io.github.marblemastery.memorialise.png)
+install(FILES ui/icon.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps
+    RENAME io.github.marblemastery.memorialise.svg)

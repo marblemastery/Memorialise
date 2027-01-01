@@ -4,7 +4,10 @@
 
 #include <QDBusConnection>
 #include <QDBusMessage>
+#include <QFile>
 #include <QGuiApplication>
+#include <QProcess>
+#include <QStandardPaths>
 #include <QIcon>
 #include <QIcon>
 #include <QQmlApplicationEngine>
@@ -48,6 +51,12 @@ int main(int argc, char **argv)
 
     QGuiApplication::setWindowIcon(QIcon(":/icon.png"));
     Backend backend;
+    // The first start adds the autostart entry. Later it is written again only when it starts another build.
+    QFile autostart(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + "/autostart/" + appId + ".desktop");
+    const bool other = autostart.open(QIODevice::ReadOnly)
+        && !autostart.readAll().contains((QCoreApplication::applicationDirPath() + "/memorialise\"").toUtf8());
+    if (other || (backend.firstStart() && !autostart.exists()))
+        QProcess::execute(QCoreApplication::applicationDirPath() + "/memorialise", {"install"});
     installTranslation(Settings::load().language);
     Library library(backend.outputDir());
     QQmlApplicationEngine engine;

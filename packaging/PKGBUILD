@@ -1,0 +1,31 @@
+# Builds the checkout this file is in: cd packaging && makepkg -si
+pkgname=memorialise-git
+pkgver=0
+pkgrel=1
+pkgdesc='Automatic game recording for KDE Plasma'
+arch=('x86_64')
+url='https://github.com/marblemastery/memorialise'
+license=('LicenseRef-unknown') # not chosen yet
+depends=('ffmpeg' 'gpu-screen-recorder' 'hicolor-icon-theme' 'kwin' 'qt6-base' 'qt6-declarative' 'qt6-multimedia'
+         'qt6-multimedia-ffmpeg' 'wayland' 'xdg-desktop-portal-kde')
+makedepends=('cmake' 'git' 'ninja' 'plasma-wayland-protocols' 'qt6-tools')
+provides=('memorialise')
+conflicts=('memorialise')
+
+pkgver() {
+    cd "$startdir/.."
+    printf 'r%s.%s' "$(git rev-list --count HEAD)" "$(git rev-parse --short HEAD)"
+}
+
+build() {
+    cmake -G Ninja -S "$startdir/.." -B build -DCMAKE_BUILD_TYPE=None -DCMAKE_INSTALL_PREFIX=/usr
+    cmake --build build
+}
+
+check() {
+    ./build/memorialise-tests
+}
+
+package() {
+    DESTDIR="$pkgdir" cmake --install build
+}
