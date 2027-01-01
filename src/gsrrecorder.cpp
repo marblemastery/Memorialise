@@ -7,6 +7,19 @@
 
 #include <csignal>
 
+QSize videoSizeLimit(QSize window, int maxHeight, int widthStep)
+{
+    if (window.isEmpty()) // the desktop does not tell, so assume 16:9
+        return maxHeight > 0 ? QSize(maxHeight * 16 / 9 / widthStep * widthStep, maxHeight) : QSize();
+    int width = window.width();
+    if (maxHeight > 0 && window.height() > maxHeight) // only ever make it smaller
+        width = qRound(double(width) * maxHeight / window.height());
+    width = qMax(1, width / widthStep) * widthStep;
+    if (width == window.width())
+        return {};
+    return QSize(width, window.height() * 2);
+}
+
 QStringList gsrArguments(const GsrOptions &options)
 {
     const auto apps = [](const QStringList &names) {
@@ -32,9 +45,8 @@ QStringList gsrArguments(const GsrOptions &options)
     args += {"-c", "mkv", "-k", "h264", "-f", QString::number(options.fps), "-r",
              QString::number(options.replaySeconds), "-o", options.replayDir, "-ro", options.sessionDir, "-ipc",
              options.socket, "-a", mix.join(separator), "-a", game.join(separator)};
-    // A limit for both sides that keeps the aspect ratio. The width is generous, so that the height decides.
-    if (options.maxHeight > 0)
-        args += {"-s", QStringLiteral("%1x%2").arg(options.maxHeight * 4).arg(options.maxHeight)};
+    if (!options.sizeLimit.isEmpty())
+        args += {"-s", QStringLiteral("%1x%2").arg(options.sizeLimit.width()).arg(options.sizeLimit.height())};
     if (options.microphone)
         args += {"-a", microphone};
     if (!others.isEmpty())

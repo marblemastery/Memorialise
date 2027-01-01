@@ -5,6 +5,7 @@
 #include <QJsonObject>
 #include <QLocalSocket>
 #include <QProcess>
+#include <QSize>
 #include <QString>
 #include <QStringList>
 #include <QTimer>
@@ -18,11 +19,16 @@ struct GsrOptions {
     QString socket;
     int replaySeconds = 60;
     int fps = 60;
-    int maxHeight = 0;
+    QSize sizeLimit; // from videoSizeLimit()
     bool microphone = true;
     QStringList gameAudio; // names as PipeWire shows them
     QStringList voiceApps;
 };
+
+// The size to pass to gpu-screen-recorder, or an empty size for none. It scales the picture to fit, so the
+// width decides and the height only has room to spare. maxHeight 0 means no limit from the user.
+// On NVIDIA, NVENC garbles videos whose width is not a multiple of 64, so widthStep is 64 there.
+QSize videoSizeLimit(QSize window, int maxHeight, int widthStep);
 
 // Each "-a" becomes one track: mix, game, microphone, voice apps.
 QStringList gsrArguments(const GsrOptions &options);

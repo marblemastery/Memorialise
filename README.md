@@ -27,6 +27,8 @@ cmake -G Ninja -B build && ninja -C build
 - Recordings go to `Memorialise/sessions` and `Memorialise/shots` in the videos folder.
 - The video keeps the size the window had at the start, so a new session file begins when the game changes size, such
   as going fullscreen. A file from the first 30 seconds before such a change is deleted.
+- On NVIDIA the video width is rounded down to a multiple of 64 (862 becomes 832), because other widths come out garbled
+  with gpu-screen-recorder 6.2.5 and NVENC.
 - Audio tracks: mix, game, microphone, Discord clients.
 
 ## Settings
@@ -38,7 +40,7 @@ cmake -G Ninja -B build && ninja -C build
 | `limit_gb` | 0 | Your limit in GB. Above it, the oldest sessions are **deleted for good**. Shots count but are never deleted. 0 means no limit |
 | `replay_seconds` | 60 | Length of a shot |
 | `fps` | 60 | Frames per second |
-| `max_height` | 0 | Output resolution: 720 for 720p, 1080 for 1080p. Keeps the aspect ratio. 0 records the size of the game window |
+| `max_height` | 0 | Output resolution: 720 for 720p, 1080 for 1080p. Keeps the aspect ratio and never enlarges. 0 records the size of the game window |
 | `microphone` | true | Records the microphone |
 | `shot_shortcut` | ALT+F10 | Suggested shortcut |
 | `voice_apps` | Discord clients | Apps on the voice track |

@@ -108,9 +108,9 @@ private slots:
         options.gameAudio.clear();
         QCOMPARE(tracks(gsrArguments(options)).value(0), QString("default_output|default_input"));
         QVERIFY(!gsrArguments(options).contains("-s"));
-        options.maxHeight = 720;
+        options.sizeLimit = {832, 1020};
         const QStringList scaled = gsrArguments(options);
-        QCOMPARE(scaled.value(scaled.indexOf("-s") + 1), QString("2880x720"));
+        QCOMPARE(scaled.value(scaled.indexOf("-s") + 1), QString("832x1020"));
         options.microphone = false;
         QCOMPARE(tracks(gsrArguments(options)), QStringList({"default_output", "default_output", "app:Discord"}));
     }
@@ -175,6 +175,18 @@ private slots:
     {
         QCOMPARE(safeName("../a/b: c"), QString("_.._a_b_c"));
         QCOMPARE(safeName("Wiedźmin 3"), QString("Wiedźmin_3"));
+    }
+
+    void videoWidthSuitsNvenc()
+    {
+        QCOMPARE(videoSizeLimit({1920, 1080}, 0, 64), QSize());
+        QCOMPARE(videoSizeLimit({862, 510}, 0, 64), QSize(832, 1020));
+        QCOMPARE(videoSizeLimit({862, 510}, 0, 2), QSize());
+        QCOMPARE(videoSizeLimit({862, 510}, 720, 64), QSize(832, 1020)); // not enlarged
+        QCOMPARE(videoSizeLimit({1920, 1080}, 720, 64), QSize(1280, 2160));
+        QCOMPARE(videoSizeLimit({3440, 1440}, 1080, 64).width(), 2560);
+        QCOMPARE(videoSizeLimit({}, 720, 64), QSize(1280, 720));
+        QCOMPARE(videoSizeLimit({}, 0, 64), QSize());
     }
 
     void largestGameWindowWins()

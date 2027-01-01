@@ -51,8 +51,9 @@ QList<KWinWindow> kwinWindows(QString *error)
     script.write(QStringLiteral(R"(
 const list = workspace.windowList ? workspace.windowList() : workspace.clientList();
 callDBus("%1", "%2", "org.memorialise.Windows", "report", JSON.stringify(list.map(function (w) {
+    const scale = (w.output && w.output.devicePixelRatio) || 1;
     return { uuid: w.internalId.toString(), pid: w.pid,
-             width: Math.round(w.frameGeometry.width), height: Math.round(w.frameGeometry.height) };
+             width: Math.round(w.frameGeometry.width * scale), height: Math.round(w.frameGeometry.height * scale) };
 })));
 )").arg(bus.baseService(), path).toUtf8());
     script.flush();
