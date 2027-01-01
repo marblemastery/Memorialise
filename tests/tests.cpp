@@ -3,10 +3,14 @@
 #include "gamedetector.h"
 #include "gsrrecorder.h"
 #include "kwinwindows.h"
+#include "library.h"
 #include "settings.h"
 
 #include <QDateTime>
 #include <QDir>
+#include <QProcess>
+#include <QSignalSpy>
+#include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QTest>
 
@@ -187,6 +191,59 @@ private slots:
         QCOMPARE(videoSizeLimit({3440, 1440}, 1080, 64).width(), 2560);
         QCOMPARE(videoSizeLimit({}, 720, 64), QSize(1280, 720));
         QCOMPARE(videoSizeLimit({}, 0, 64), QSize());
+    }
+
+    void libraryTrimsAndExports()
+    {
+        if (QStandardPaths::findExecutable("ffmpeg").isEmpty())
+            QSKIP("FFmpeg is not installed");
+        QStandardPaths::setTestModeEnabled(true);
+        QTemporaryDir root;
+        const QString input = root.filePath("sessions/My_Game/Video_1.mkv");
+        QVERIFY(QDir().mkpath(QFileInfo(input).path()));
+        // Four tracks and a key frame every second, like a real recording
+        QCOMPARE(QProcess::execute("ffmpeg", {"-v", "error", "-f", "lavfi", "-i", "testsrc=s=320x180:r=30:d=8", "-f", "lavfi",
+            "-i", "sine=d=8", "-map", "0:v", "-map", "1:a", "-map", "1:a", "-map", "1:a", "-map", "1:a", "-c:v", "libx264",
+            "-g", "30", "-c:a", "aac", input}), 0);
+        QVERIFY(scanRecordings(root.path()).isEmpty()); // just changed, so still being recorded
+        QFile file(input);
+        QVERIFY(file.open(QIODevice::ReadWrite));
+        QVERIFY(file.setFileTime(QDateTime::currentDateTime().addSecs(-60), QFileDevice::FileModificationTime));
+        file.close();
+
+        const auto probe = [](const QString &file, const QString &entries, const QString &streams) {
+            QProcess process;
+            process.start("ffprobe", {"-v", "error", "-select_streams", streams, "-show_entries", entries, "-of", "csv=p=0", file});
+            process.waitForFinished();
+            return QString::fromUtf8(process.readAllStandardOutput()).split('\n', Qt::SkipEmptyParts);
+        };
+        Library library(root.path());
+        QCOMPARE(library.games(), QStringList{"My Game"});
+        QSignalSpy finished(&library, &Library::jobFinished);
+        for (const bool exact : {false, true}) {
+            library.trim(input, 2000, 5000, exact);
+            QVERIFY(finished.wait(30000));
+            QVERIFY2(finished.last()[0].toBool(), qPrintable(finished.last()[2].toString()));
+            const QString clip = finished.last()[1].toString();
+            QVERIFY(clip.startsWith(root.filePath("shots/My_Game/Clip_")));
+            QCOMPARE(probe(clip, "stream=index", "a").size(), 4);
+            // A quick cut starts at a key frame, so it can be longer; it never loses anything.
+            const double length = probe(clip, "format=duration", "v").value(0).toDouble();
+            QVERIFY2(length > 2.9 && length < (exact ? 3.3 : 4.3), qPrintable(QString::number(length)));
+        }
+        library.exportForSharing(input, 1000, 7000, 1);
+        QVERIFY(finished.wait(30000));
+        QVERIFY2(finished.last()[0].toBool(), qPrintable(finished.last()[2].toString()));
+        const QString exported = finished.last()[1].toString();
+        QCOMPARE(probe(exported, "stream=index", "a").size(), 1);
+        QVERIFY(QFileInfo(exported).size() < 1'000'000);
+
+        QVERIFY(QFile::exists(input)); // the original stays
+        library.trim(root.filePath("elsewhere.mkv"), 0, 5000, false);
+        QVERIFY(!library.working());
+        QCOMPARE(library.count(), 3);
+        library.setKind("shot");
+        QCOMPARE(library.count(), 2);
     }
 
     void largestGameWindowWins()

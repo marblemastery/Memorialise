@@ -12,6 +12,7 @@ struct Settings {
     int maxHeight = 0; // such as 720 for 720p; 0 keeps the size of the game window
     bool microphone = true;
     QString shotShortcut = QStringLiteral("ALT+F10");
+    QString language; // "pl" or "en"; empty follows the system
     QStringList voiceApps = {"discord", "WEBRTC VoiceEngine", "vesktop", "legcord", "webcord", "equibop"};
     QStringList extraGames;   // executable names that no launcher rule finds
     QStringList ignoredGames; // keys such as steam-250900
@@ -19,6 +20,9 @@ struct Settings {
     static QString defaultPath();
     static Settings load(const QString &path = defaultPath());
 };
+
+// Loads the translation for the chosen language into the running application.
+void installTranslation(const QString &language);
 
 QString dataDir();
 // A name that is safe as one path component.

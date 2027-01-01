@@ -229,6 +229,11 @@ QString Controller::status() const
     }
 }
 
+void Controller::reload()
+{
+    m_settings = Settings::load();
+}
+
 void Controller::quit()
 {
     m_quitting = true;

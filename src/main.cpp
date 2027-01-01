@@ -3,11 +3,14 @@
 #include "globalshortcut.h"
 
 #include <QCommandLineParser>
-#include <QCoreApplication>
+#include <QApplication>
 #include <QDBusConnection>
 #include <QDBusMessage>
 #include <QDBusPendingCallWatcher>
 #include <QDir>
+#include <QMenu>
+#include <QProcess>
+#include <QSystemTrayIcon>
 #include <QFile>
 #include <QSocketNotifier>
 #include <QStandardPaths>
@@ -15,6 +18,7 @@
 #include <QTimer>
 
 #include <csignal>
+#include <memory>
 #include <sys/socket.h>
 #include <unistd.h>
 
@@ -49,14 +53,14 @@ void showOverGame(const QString &text)
     });
 }
 
-bool writeDesktopFile(const QString &dir)
+bool writeDesktopFile(const QString &dir, const QString &program)
 {
     QFile file(QStringLiteral("%1/%2.desktop").arg(dir, QLatin1String(appId)));
     if (!QDir().mkpath(dir) || !file.open(QIODevice::WriteOnly | QIODevice::Truncate))
         return false;
     file.write("[Desktop Entry]\nType=Application\nName=Memorialise\nComment=Records games automatically\n"
-               "Icon=media-record\nCategories=Game;\nExec=\""
-               + QCoreApplication::applicationFilePath().toUtf8() + "\"\n");
+               "Icon=io.github.marblemastery.memorialise\nCategories=Game;\nExec=\""
+               + (QCoreApplication::applicationDirPath() + "/" + program).toUtf8() + "\"\n");
     QTextStream(stdout) << "Wrote " << file.fileName() << Qt::endl;
     return true;
 }
@@ -64,8 +68,13 @@ bool writeDesktopFile(const QString &dir)
 // The shortcut needs the application entry. The autostart entry starts Memorialise at login.
 int install()
 {
-    const bool ok = writeDesktopFile(QStandardPaths::writableLocation(QStandardPaths::ApplicationsLocation))
-        && writeDesktopFile(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + "/autostart");
+    const QString icons = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + "/icons/hicolor/256x256/apps";
+    const QString icon = QStringLiteral("%1/%2.png").arg(icons, QLatin1String(appId));
+    QDir().mkpath(icons);
+    if (!QFile::exists(icon) && QFile::copy(":/icon.png", icon))
+        QFile::setPermissions(icon, QFile::ReadOwner | QFile::WriteOwner | QFile::ReadGroup | QFile::ReadOther);
+    const bool ok = writeDesktopFile(QStandardPaths::writableLocation(QStandardPaths::ApplicationsLocation), "memorialise-ui")
+        && writeDesktopFile(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + "/autostart", "memorialise");
     return ok ? 0 : 1;
 }
 
@@ -86,12 +95,16 @@ int control(const QString &method)
 
 int main(int argc, char **argv)
 {
-    QCoreApplication app(argc, argv);
+    std::unique_ptr<QCoreApplication> app; // commands work without a display
+    if (argc > 1)
+        app = std::make_unique<QCoreApplication>(argc, argv);
+    else
+        app = std::make_unique<QApplication>(argc, argv);
     QCommandLineParser parser;
     parser.setApplicationDescription("Records games automatically. Without a command it runs in the background.");
     parser.addHelpOption();
     parser.addPositionalArgument("command", "shot | status | quit | install", "[command]");
-    parser.process(app);
+    parser.process(*app);
 
     const QString command = parser.positionalArguments().value(0);
     if (command == "install")
@@ -107,7 +120,25 @@ int main(int argc, char **argv)
         return 1;
     }
     const Settings settings = Settings::load();
+    installTranslation(settings.language);
+    QApplication::setQuitOnLastWindowClosed(false);
     Controller controller(settings);
+    const auto openWindow = [] {
+        QProcess::startDetached(QCoreApplication::applicationDirPath() + "/memorialise-ui", QStringList());
+    };
+    QMenu menu;
+    menu.addAction(QCoreApplication::translate("Tray", "Open Memorialise"), openWindow);
+    menu.addAction(QCoreApplication::translate("Tray", "Save a shot"), &controller, &Controller::shot);
+    menu.addSeparator();
+    menu.addAction(QCoreApplication::translate("Tray", "Stop recording games"), &controller, &Controller::quit);
+    QSystemTrayIcon tray(QIcon(":/icon.png"));
+    tray.setToolTip("Memorialise");
+    tray.setContextMenu(&menu);
+    QObject::connect(&tray, &QSystemTrayIcon::activated, &controller, [&](QSystemTrayIcon::ActivationReason reason) {
+        if (reason == QSystemTrayIcon::Trigger)
+            openWindow();
+    });
+    tray.show();
     QObject::connect(&controller, &Controller::notify, showNotification);
     QObject::connect(&controller, &Controller::announce, showOverGame);
     bus.registerObject("/Recorder", &controller, QDBusConnection::ExportScriptableSlots);
@@ -117,8 +148,8 @@ int main(int argc, char **argv)
     QTimer confirmation; // a shortcut that is already confirmed is ready at once
     confirmation.setSingleShot(true);
     QObject::connect(&confirmation, &QTimer::timeout, [] {
-        showNotification(QCoreApplication::tr("Confirm the shot shortcut"),
-                         QCoreApplication::tr("Plasma asks for it in a separate window. It does not work until then."));
+        showNotification(QCoreApplication::translate("Main", "Confirm the shot shortcut"),
+                         QCoreApplication::translate("Main", "Plasma asks for it in a separate window. It does not work until then."));
     });
     confirmation.start(4000);
     QObject::connect(&shortcut, &GlobalShortcut::bound, &controller, [&](const QString &trigger) {
@@ -127,9 +158,9 @@ int main(int argc, char **argv)
     });
     QObject::connect(&shortcut, &GlobalShortcut::failed, &confirmation, [&confirmation](const QString &reason) {
         confirmation.stop();
-        showNotification(QCoreApplication::tr("The shot shortcut does not work"), reason);
+        showNotification(QCoreApplication::translate("Main", "The shot shortcut does not work"), reason);
     });
-    shortcut.bind("save-shot", QCoreApplication::tr("Save a shot"), settings.shotShortcut);
+    shortcut.bind("save-shot", QCoreApplication::translate("Main", "Save a shot"), settings.shotShortcut);
 
     // Finish the recording before the process ends.
     if (socketpair(AF_UNIX, SOCK_STREAM, 0, signalSockets) != 0)
@@ -142,5 +173,5 @@ int main(int argc, char **argv)
     for (int signal : {SIGINT, SIGTERM, SIGHUP})
         std::signal(signal, [](int) { [[maybe_unused]] const auto written = write(signalSockets[0], "", 1); });
 
-    return app.exec();
+    return app->exec();
 }

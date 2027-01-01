@@ -6,7 +6,7 @@ Steam, Lutris, Heroic and Prism Launcher, and records only the game window. Ther
 ## Build (CachyOS / Arch)
 
 ```bash
-sudo pacman -S --needed cmake ninja qt6-base wayland plasma-wayland-protocols gpu-screen-recorder
+sudo pacman -S --needed cmake ninja qt6-base qt6-declarative qt6-multimedia qt6-multimedia-ffmpeg qt6-tools wayland plasma-wayland-protocols gpu-screen-recorder
 cmake -G Ninja -B build && ninja -C build
 ./build/memorialise-tests
 ```
@@ -31,6 +31,21 @@ cmake -G Ninja -B build && ninja -C build
 - On NVIDIA the video width is rounded down to a multiple of 64 (862 becomes 832), because other widths come out garbled
   with gpu-screen-recorder 6.2.5 and NVENC.
 - Audio tracks: mix, game, microphone, Discord clients.
+
+## Window
+
+`./build/memorialise-ui` (or "Memorialise" in the application menu after `install`) shows the library, plays sessions
+and shots, and changes the settings. It also starts the background recorder when that is off. Closing the window does not
+stop recording: use the tray icon for that.
+
+- **Save clip** writes the selected part to `shots/<game>/Clip_*.mkv` with all audio tracks. The original stays. A quick
+  cut copies the video, so it can start up to one key frame (about 2 s) early; "Exact cut" encodes it again.
+- **Export for Discord** writes an MP4 under the chosen size to `exports/`, with the mix as its only audio track.
+- Keys in the player: Space plays and pauses, the arrows jump 5 s, I and O set the start and the end, Esc goes back.
+- A session appears in the library once its recording has ended. Deleted files go to the trash.
+
+The texts are in English in the code. After changing them run `ninja -C build memorialise-ui_lupdate` and translate
+`i18n/memorialise_pl.ts`.
 
 ## Settings
 

@@ -1,8 +1,11 @@
 #include "settings.h"
 
+#include <QCoreApplication>
+#include <QLocale>
 #include <QRegularExpression>
 #include <QSettings>
 #include <QStandardPaths>
+#include <QTranslator>
 
 QString Settings::defaultPath()
 {
@@ -34,12 +37,22 @@ Settings Settings::load(const QString &path)
         settings.maxHeight = qMax(240, height) & ~1; // video sizes are even
     settings.microphone = value("microphone", settings.microphone).toBool();
     settings.shotShortcut = value("shot_shortcut", settings.shotShortcut).toString();
+    settings.language = value("language", settings.language).toString();
     settings.voiceApps = value("voice_apps", settings.voiceApps).toStringList();
     settings.extraGames = value("extra_games", QString()).toStringList();
     settings.ignoredGames = value("ignored_games", QString()).toStringList();
     for (QStringList *list : {&settings.voiceApps, &settings.extraGames, &settings.ignoredGames})
         list->removeAll(QString());
     return settings;
+}
+
+void installTranslation(const QString &language)
+{
+    static QTranslator translator;
+    QCoreApplication::removeTranslator(&translator);
+    const QLocale locale = language.isEmpty() ? QLocale() : QLocale(language);
+    if (translator.load(locale, "memorialise", "_", ":/i18n"))
+        QCoreApplication::installTranslator(&translator);
 }
 
 QString dataDir()

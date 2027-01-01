@@ -24,6 +24,8 @@ public:
 public slots:
     Q_SCRIPTABLE void shot();
     Q_SCRIPTABLE QString status() const;
+    // Reads the settings again. A recording that runs keeps its own.
+    Q_SCRIPTABLE void reload();
     Q_SCRIPTABLE void quit();
 
 signals:
