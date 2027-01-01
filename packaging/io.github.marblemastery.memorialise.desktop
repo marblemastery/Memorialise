@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Memorialise
+Comment=Records games automatically
+Comment[pl]=Automatycznie nagrywa gry
+Icon=io.github.marblemastery.memorialise
+Categories=Game;
+Exec=memorialise-ui
